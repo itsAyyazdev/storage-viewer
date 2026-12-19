@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Storage Viewer</title>
+<meta name="claude:search" content="A Mac app that shows disk usage live as one large segmented bar, split into applications, documents, desktop, downloads, media, developer files, app data, caches, trash and system. Free space refreshes every two seconds with a small trend line and also sits in the menu bar. A cache cleaner lists app caches, logs and developer caches with their sizes so you can tick what to clear and delete it or move it to the Trash. Looks like the macOS storage settings panel; a disk space analyzer and cleaner utility.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","menu-bar","notifications"]}</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f7,#1c1c1e);--card:light-dark(#fff,#2c2c2e);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#6e6e73,#a1a1a6);--line:light-dark(#e5e5ea,#3a3a3c);--track:light-dark(#e8e8ed,#3a3a3c);--sys:light-dark(#aeaeb2,#636366);--accent:#0a84ff;--red:light-dark(#d70015,#ff453a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px max(20px,4vw);-webkit-app-region:drag;app-region:drag;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(20px)}
+.native header{padding-left:86px}
+header button,header a{-webkit-app-region:no-drag;app-region:no-drag}
+header strong{font-size:15px;font-weight:600}
+#live{display:flex;align-items:center;gap:7px;color:var(--sub);font-size:13px;margin-left:auto}
+#live i{width:8px;height:8px;border-radius:50%;background:#30d158;box-shadow:0 0 0 0 #30d15888;animation:pulse 2s infinite}
+#live.off i{background:var(--sys);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 7px #30d15800}100%{box-shadow:0 0 0 0 #30d15800}}
+.btn{min-height:32px;padding:5px 14px;border-radius:8px;background:var(--card);box-shadow:0 0 0 .5px var(--line),0 1px 2px #0000000f;font-size:13px;font-weight:500}
+.btn:hover{background:color-mix(in srgb,var(--card) 90%,var(--ink))}
+.btn.pri{background:var(--accent);color:#fff;box-shadow:none}
+.btn.pri:hover{background:#0071e3}
+.btn.dng{background:var(--red);color:#fff;box-shadow:none}
+.btn:disabled{opacity:.45;cursor:default}
+main{max-width:1240px;margin:0 auto;padding:4px max(20px,4vw) 40px}
+#banner{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,var(--card));font-size:14px}
+#banner.on{display:flex}
+#banner p{margin:0;flex:1 1 260px}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:8px 0 18px}
+.disk{width:64px;height:64px}
+.hero h1{margin:0;font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.hero p{margin:4px 0 0;color:var(--sub);font-size:14px}
+.free{text-align:right}
+.free b{display:block;font-size:clamp(34px,5vw,48px);line-height:1.05;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.free span{color:var(--sub);font-size:14px}
+#bar{display:flex;gap:2px;height:46px;border-radius:11px;overflow:hidden;background:var(--track)}
+#bar i{display:flex;align-items:center;padding:0 8px;color:#fff;font:600 12px/1 inherit;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:width .6s cubic-bezier(.2,.8,.2,1);text-shadow:0 1px 1px #0003}
+#bar i.st{background-image:repeating-linear-gradient(135deg,#ffffff33 0 6px,transparent 6px 12px)!important;background-size:17px 17px;animation:slide 1s linear infinite}
+@keyframes slide{to{background-position:17px 0}}
+.trend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 22px;color:var(--sub);font-size:13px}
+#spark{flex:1 1 180px;height:34px;display:block}
+#delta{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);font-weight:500}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:auto minmax(0,1fr)}.free{grid-column:1/-1;text-align:left}}
+.card{background:var(--card);border-radius:12px;box-shadow:0 0 0 .5px var(--line),0 1px 3px #0000000d;overflow:hidden}
+.card h2{display:flex;align-items:center;gap:10px;margin:0;padding:14px 16px 10px;font-size:15px;font-weight:600}
+.card h2 small{margin-left:auto;color:var(--sub);font-weight:400;font-size:13px}
+ul{list-style:none;margin:0;padding:0}
+.seg li{display:grid;grid-template-columns:12px minmax(0,1fr) 90px 78px 30px;align-items:center;gap:12px;padding:9px 16px;border-top:.5px solid var(--line)}
+.seg .dot{width:12px;height:12px;border-radius:4px}
+.seg b{display:block;font-weight:500;font-size:14px}
+.seg small,.cl small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.mb span{display:block;height:100%;border-radius:3px;transition:width .6s}
+.sz{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.sz.wait{color:var(--sub)}
+.go{width:30px;height:30px;border-radius:7px;color:var(--sub);display:grid;place-items:center}
+.go:hover{background:var(--track);color:var(--ink)}
+@media(max-width:520px){.seg li{grid-template-columns:12px minmax(0,1fr) 70px 30px}.seg .mb{display:none}}
+.cl li{border-top:.5px solid var(--line)}
+.cl label,.cl .row{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:9px 16px;cursor:pointer}
+.cl label:hover{background:color-mix(in srgb,var(--track) 45%,transparent)}
+.cl input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.cl .n{font-size:14px;font-weight:500}
+.cl .sub label{padding-left:50px;grid-template-columns:22px minmax(0,1fr) auto}
+.cl .sub .n{font-weight:400;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
+.tog{width:28px;height:28px;border-radius:6px;color:var(--sub);display:grid;place-items:center;transition:transform .2s}
+.tog[aria-expanded=true]{transform:rotate(90deg)}
+.cl .sub{display:none;max-height:340px;overflow:auto}
+.cl .sub.open{display:block}
+.foot{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:.5px solid var(--line);background:color-mix(in srgb,var(--track) 30%,var(--card))}
+.foot p{margin:0;flex:1;font-size:13px;color:var(--sub)}
+.foot p b{display:block;color:var(--ink);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.hint{padding:10px 16px 14px;color:var(--sub);font-size:13px;margin:0;border-top:.5px solid var(--line)}
+.empty{padding:18px 16px;color:var(--sub);font-size:14px}
+#gate{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);place-items:center;padding:24px}
+#gate.on{display:grid}
+#gate div{max-width:440px;text-align:center}
+#gate h2{font-size:24px;margin:14px 0 6px}
+#gate p{color:var(--sub);margin:0 0 18px}
+dialog{border:0;border-radius:14px;padding:0;width:min(460px,92vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#0004}
+dialog section{padding:20px 22px}
+dialog h3{margin:0 0 4px;font-size:17px}
+dialog p{margin:0 0 12px;color:var(--sub);font-size:14px}
+#sheetList{max-height:200px;overflow:auto;margin:0 0 14px;border-radius:8px;background:var(--bg);font-size:13px}
+#sheetList li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-top:.5px solid var(--line)}
+#sheetList li:first-child{border:0}
+#sheetList span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14px;cursor:pointer}
+.opt input{margin-top:3px;accent-color:var(--accent)}
+.opt small{display:block;color:var(--sub);font-size:13px}
+dialog footer{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px;border-top:.5px solid var(--line)}
+#prog{font-size:13px;color:var(--sub);margin-right:auto;align-self:center}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;padding:11px 18px;border-radius:12px;background:#1d1d1f;color:#fff;font-size:14px;box-shadow:0 10px 30px #0004;transition:.3s;pointer-events:none;max-width:90vw;z-index:30}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <strong>Storage Viewer</strong>
+  <span id="live" class="off"><i></i><span id="liveTxt">Connecting…</span></span>
+  <button class="btn" id="rescan">Rescan</button>
+</header>
+<main>
+  <div id="banner"><p id="bannerTxt">Sample numbers. Install this as a Mac app to see your own disk live and clean caches.</p><button class="btn pri" id="install" hidden>Install as app</button></div>
+
+  <section class="hero">
+    <svg class="disk" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d9de"/><stop offset="1" stop-color="#a7a7ad"/></linearGradient></defs><rect x="4" y="18" width="56" height="30" rx="6" fill="url(#dg)"/><rect x="4" y="18" width="56" height="30" rx="6" fill="none" stroke="#0000001f"/><rect x="8" y="40" width="48" height="4" rx="2" fill="#00000014"/><circle cx="52" cy="26" r="2" fill="#30d158"/></svg>
+    <div><h1 id="vol">Macintosh HD</h1><p id="cap">Reading disk…</p></div>
+    <div class="free"><b id="free">—</b><span>available</span></div>
+  </section>
+
+  <div id="bar" role="img" aria-label="Storage used by category"></div>
+  <div class="trend"><span>Free space, last 10 min</span><svg id="spark" aria-hidden="true"></svg><span id="delta">Steady</span></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Breakdown <small id="segNote"></small></h2>
+      <ul class="seg" id="segList"></ul>
+    </section>
+    <section class="card cl">
+      <h2>Cache cleaner <small id="clNote"></small></h2>
+      <ul id="clList"><li class="empty">Looking for caches…</li></ul>
+      <p class="hint">Apps rebuild caches when needed. Quit big apps (browsers, Xcode) first for the best result. Apple system caches are left unticked.</p>
+      <div class="foot"><p>Selected<b id="selTotal">Zero KB</b></p><button class="btn pri" id="cleanBtn" disabled>Clean…</button></div>
+    </section>
+  </div>
+</main>
+
+<div id="gate"><div>
+  <svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="18" width="56" height="30" rx="6" fill="#c7c7cc"/><circle cx="52" cy="26" r="2" fill="#30d158"/></svg>
+  <h2>Let Storage Viewer read your disk</h2>
+  <p id="gateTxt">It measures folder sizes with du and df, shows free space in the menu bar, and clears only the caches you tick.</p>
+  <button class="btn pri" id="grant">Allow access</button>
+</div></div>
+
+<dialog id="sheet"><section>
+  <h3 id="sheetTitle">Clean caches?</h3>
+  <p id="sheetSub"></p>
+  <ul id="sheetList"></ul>
+  <label class="opt"><input type="radio" name="mode" id="mDel" value="del" checked><span>Delete now<small>Frees the space right away. Cannot be undone.</small></span></label>
+  <label class="opt"><input type="radio" name="mode" id="mTrash" value="trash"><span>Move to Trash<small>You can put things back; space is freed when you empty the Trash.</small></span></label>
+</section><footer><span id="prog"></span><button class="btn" id="cancel">Cancel</button><button class="btn dng" id="go">Clean</button></footer></dialog>
+
+<div id="toast" role="status"></div>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = b => {
+  if (!(b > 0)) return 'Zero KB';
+  for (const [n, v] of [['TB',1e12],['GB',1e9],['MB',1e6],['KB',1e3]]) if (b >= v) { const x = b / v; return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + ' ' + n; }
+  return '1 KB';
+};
+const q = p => p.startsWith('~/') ? `"$HOME/${p.slice(2)}"` : `"${p}"`;
+const duCmd = ps => `du -skx ${ps.map(q).join(' ')} 2>&1 | awk '/^[0-9]+\t/{s+=$1;next} /not permitted/{d++} END{print s+0, d+0}'`;
+
+const SEG = [
+  {id:'apps',  name:'Applications',            c:'#0a84ff', paths:['/Applications']},
+  {id:'docs',  name:'Documents',               c:'#ff9f0a', paths:['~/Documents']},
+  {id:'desk',  name:'Desktop',                 c:'#e6b800', paths:['~/Desktop']},
+  {id:'dl',    name:'Downloads',               c:'#32ade6', paths:['~/Downloads']},
+  {id:'media', name:'Photos, music & movies',  c:'#ff375f', paths:['~/Pictures','~/Music','~/Movies']},
+  {id:'dev',   name:'Developer',               c:'#bf5af2', paths:['~/Library/Developer']},
+  {id:'lib',   name:'App data',                c:'#5e5ce6', paths:['~/Library'], note:'~/Library, without caches and Developer',
+   cmd:`find "$HOME/Library" -mindepth 1 -maxdepth 1 ! -name Caches ! -name Logs ! -name Developer -exec du -skx {} + 2>&1 | awk '/^[0-9]+\t/{s+=$1;next} /not permitted/{d++} END{print s+0, d+0}'`},
+  {id:'cache', name:'Caches & logs',           c:'#ff453a', paths:['~/Library/Caches','~/Library/Logs','~/.npm','~/.bun/install/cache','~/.gradle/caches']},
+  {id:'trash', name:'Trash',                   c:'#a2845e', paths:['~/.Trash']},
+];
+const CLEAN = [
+  {id:'logs',   name:'Logs',               path:'~/Library/Logs',                          note:'App and crash logs'},
+  {id:'dd',     name:'Xcode DerivedData',  path:'~/Library/Developer/Xcode/DerivedData',   note:'Build output, rebuilt by Xcode'},
+  {id:'sim',    name:'Simulator caches',   path:'~/Library/Developer/CoreSimulator/Caches',note:'iOS Simulator dyld caches'},
+  {id:'npm',    name:'npm cache',          path:'~/.npm/_cacache',                         note:'Downloaded packages'},
+  {id:'bun',    name:'Bun cache',          path:'~/.bun/install/cache',                    note:'Downloaded packages'},
+  {id:'gradle', name:'Gradle caches',      path:'~/.gradle/caches',                        note:'Android and Java builds'},
+  {id:'trash',  name:'Trash',              path:'~/.Trash',                                note:'Emptied for good', perm:true},
+];
+const SAMPLE = {total:994.66e9, free:212.4e9, seg:{apps:58.2e9,docs:96.4e9,desk:12.8e9,dl:41.3e9,media:118.6e9,dev:74.9e9,lib:131.2e9,cache:23.7e9,trash:6.1e9},
+  appc:[['Google',6.42e9],['com.spotify.client',3.1e9],['Homebrew',2.62e9],['pip',1.48e9],['com.apple.Safari',1.2e9],['Yarn',980e6],['com.microsoft.VSCode.ShipIt',640e6],['org.swift.swiftpm',410e6],['com.tinyspeck.slackmacgap',312e6],['ms-playwright',288e6],['com.apple.akd',48e6]],
+  clean:{logs:1.9e9,dd:14.6e9,sim:3.4e9,npm:2.2e9,bun:0,gradle:0,trash:6.1e9}};
+
+const S = {total:0, free:0, seg:{}, scanning:new Set(), denied:new Set(), hist:[], appc:[], clean:{}, sel:new Set(), selInit:false, cscan:false, native:false, home:'', trayOk:false, warned:false, last:0, open:false};
+let D = null;
+
+/* ---------- rendering ---------- */
+const systemSize = () => Math.max(0, S.total - S.free - SEG.reduce((a, s) => a + (S.seg[s.id] || 0), 0));
+function renderTop() {
+  const used = S.total - S.free;
+  $('free').textContent = S.total ? fmt(S.free) : '—';
+  $('cap').textContent = S.total ? `${fmt(used)} used of ${fmt(S.total)} · ${Math.round(used / S.total * 100)}% full` : 'Reading disk…';
+  if (!S.total) return;
+  const busy = S.scanning.size > 0;
+  const parts = [...SEG.filter(s => S.seg[s.id] > 0).map(s => ({n:s.name, c:s.c, v:S.seg[s.id]})),
+                 {n: busy ? 'Calculating…' : 'System & other', c:'var(--sys)', v:systemSize(), st:busy}];
+  $('bar').innerHTML = parts.map(p => { const w = p.v / S.total * 100; return `<i class="${p.st ? 'st' : ''}" style="width:${w}%;background:${p.c}" title="${esc(p.n)} · ${fmt(p.v)}">${w * $('bar').clientWidth / 100 > 64 ? esc(p.n.split(/[ ,&]/)[0]) : ''}</i>`; }).join('');
+  drawSpark();
+}
+function renderSegs() {
+  const busy = S.scanning.size > 0;
+  const rows = [...SEG.map(s => ({...s, v:S.seg[s.id], wait:S.scanning.has(s.id) && !(S.seg[s.id] >= 0), na:S.denied.has(s.id)})),
+    {id:'sys', name:'System & other', c:'var(--sys)', v:busy ? undefined : systemSize(), wait:busy, note:'macOS, other users, snapshots, everything not listed'},
+    {id:'free', name:'Available', c:'var(--track)', v:S.free, note:'Free space on this disk'}];
+  const max = Math.max(...rows.map(r => r.v || 0), 1);
+  rows.sort((a, b) => (b.v || 0) - (a.v || 0));
+  $('segList').innerHTML = rows.map(r => `<li><span class="dot" style="background:${r.c}"></span><div><b>${esc(r.name)}</b><small>${esc(r.na ? 'No access · allow in System Settings › Privacy & Security' : r.note || r.paths.join(', '))}</small></div><span class="mb"><span style="width:${(r.v || 0) / max * 100}%;background:${r.c}"></span></span><span class="sz ${r.wait ? 'wait' : ''}">${r.wait ? 'Measuring…' : r.na ? 'No access' : fmt(r.v)}</span>${r.paths ? `<button class="go" data-p="${esc(r.paths[0])}" aria-label="Show ${esc(r.name)} in Finder" title="Show in Finder">›</button>` : '<span></span>'}</li>`).join('');
+  $('segNote').textContent = busy ? `Measuring ${S.scanning.size} of ${SEG.length}…` : (S.native ? 'Measured with du' : 'Sample');
+}
+const appKey = n => 'app:' + n;
+const TOP = 14;
+function cleanItems() {
+  const items = [];
+  const top = S.appc.slice(0, TOP), rest = S.appc.slice(TOP);
+  top.forEach(a => items.push({key:appKey(a.name), name:a.name, size:a.size, paths:['~/Library/Caches/' + a.name], self:true}));
+  if (rest.length) items.push({key:'app:*rest', name:`${rest.length} smaller app caches`, size:rest.reduce((t, a) => t + a.size, 0), paths:rest.map(a => '~/Library/Caches/' + a.name), self:true});
+  CLEAN.filter(c => S.clean[c.id] > 0).forEach(c => items.push({key:c.id, name:c.name, size:S.clean[c.id], paths:[c.path], self:false, perm:c.perm}));
+  return items;
+}
+const selected = () => cleanItems().filter(i => S.sel.has(i.key));
+const cleanTotal = () => cleanItems().reduce((t, i) => t + i.size, 0);
+function renderClean() {
+  const items = cleanItems();
+  const apps = items.filter(i => i.key.startsWith('app:'));
+  const appSel = apps.filter(i => S.sel.has(i.key)).length;
+  const appTotal = apps.reduce((t, i) => t + i.size, 0);
+  const row = (i, sub) => `<li><label><input type="checkbox" id="c-${esc(i.key)}" data-k="${esc(i.key)}" ${S.sel.has(i.key) ? 'checked' : ''}><span><span class="n">${esc(i.name)}</span>${sub ? '' : `<small>${esc(CLEAN.find(c => c.id === i.key)?.note || '')}</small>`}</span><span class="sz">${fmt(i.size)}</span>${sub ? '' : '<span></span>'}</label></li>`;
+  let html = '';
+  if (apps.length) html += `<li><div class="row"><input type="checkbox" id="c-apps" data-k="*apps" ${appSel === apps.length ? 'checked' : ''}><label for="c-apps" style="padding:0;display:block"><span class="n">App caches</span><small>~/Library/Caches · ${S.appc.length} folders</small></label><span class="sz">${fmt(appTotal)}</span><button class="tog" id="tog" aria-expanded="${S.open}" aria-label="Show app caches">›</button></div><ul class="sub ${S.open ? 'open' : ''}">${apps.map(i => row(i, true)).join('')}</ul></li>`;
+  html += items.filter(i => !i.key.startsWith('app:')).map(i => row(i, false)).join('');
+  $('clList').innerHTML = html || `<li class="empty">${S.cscan ? 'Looking for caches…' : 'Nothing to clean. Nice and tidy.'}</li>`;
+  const ca = $('c-apps'); if (ca) ca.indeterminate = appSel > 0 && appSel < apps.length;
+  const t = selected().reduce((a, i) => a + i.size, 0);
+  $('selTotal').textContent = fmt(t);
+  $('cleanBtn').disabled = !t || !S.native;
+  $('clNote').textContent = S.cscan ? 'Scanning…' : `${fmt(cleanTotal())} found`;
+  updateTray();
+}
+function drawSpark() {
+  const svg = $('spark'), w = svg.clientWidth || 300, h = 34, pts = S.hist;
+  if (pts.length < 2) { svg.innerHTML = `<line x1="0" x2="${w}" y1="${h / 2}" y2="${h / 2}" stroke="var(--line)" stroke-width="2"/>`; return; }
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1, fs = pts.map(p => p.f);
+  let lo = Math.min(...fs), hi = Math.max(...fs); if (hi - lo < 50e6) { const m = (hi + lo) / 2; lo = m - 25e6; hi = m + 25e6; }
+  const xy = pts.map(p => `${((p.t - t0) / Math.max(1, t1 - t0) * w).toFixed(1)},${(h - 3 - (p.f - lo) / (hi - lo) * (h - 6)).toFixed(1)}`);
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `<polyline points="0,${h} ${xy.join(' ')} ${w},${h}" fill="color-mix(in srgb,var(--accent) 14%,transparent)" stroke="none"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  const now = pts[pts.length - 1], ref = pts.find(p => p.t >= now.t - 60000) || pts[0], d = now.f - ref.f;
+  $('delta').textContent = Math.abs(d) < 5e6 ? 'Steady' : d > 0 ? `▲ ${fmt(d)} freed in the last minute` : `▼ ${fmt(-d)} used in the last minute`;
+}
+const ro = new ResizeObserver(() => renderTop()); ro.observe(document.body);
+function render() { renderTop(); renderSegs(); renderClean(); }
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 5000); }
+
+/* ---------- live data (desktop app) ---------- */
+const run = async cmd => (await D.childProcess.exec(cmd, {timeout:600000})).stdout;
+let active = 0; const waiting = [];
+const lim = f => new Promise((res, rej) => { const go = () => { active++; f().then(res, rej).finally(() => { active--; waiting.shift()?.(); }); }; active < 3 ? go() : waiting.push(go); });
+
+async function poll() {
+  try {
+    const out = await run(`df -k /System/Volumes/Data 2>/dev/null | tail -1 || df -k / | tail -1`);
+    const f = out.trim().split(/\s+/);
+    const total = +f[1] * 1024, free = +f[3] * 1024;
+    if (!(total > 0)) throw new Error('df');
+    S.total = total; S.free = free; S.last = Date.now();
+    S.hist.push({t:S.last, f:free}); if (S.hist.length > 300) S.hist.shift();
+    renderTop(); if (!S.scanning.size) renderSegs();
+    updateTray();
+    if (free / total < 0.05 && !S.warned) { S.warned = true; D.notification?.show({body:`Disk almost full: only ${fmt(free)} left.`}).catch(() => {}); }
+  } catch (e) { $('liveTxt').textContent = 'Can’t read disk: ' + (e.message || e); }
+}
+function tick() {
+  if (!S.native) return;
+  const s = Math.round((Date.now() - S.last) / 1000);
+  $('live').classList.toggle('off', s > 10);
+  $('liveTxt').textContent = !S.last ? 'Connecting…' : s < 3 ? 'Live · just now' : `Live · ${s}s ago`;
+}
+function scanSegs(ids = SEG.map(s => s.id)) {
+  for (const id of ids) {
+    const s = SEG.find(x => x.id === id);
+    S.scanning.add(id);
+    lim(() => run(s.cmd || duCmd(s.paths)))
+      .then(o => { const [k, d] = o.trim().split(/\s+/).map(Number); S.seg[id] = (k || 0) * 1024; (d > 0 && !k) ? S.denied.add(id) : S.denied.delete(id); })
+      .catch(() => { S.seg[id] = S.seg[id] || 0; })
+      .finally(() => { S.scanning.delete(id); renderTop(); renderSegs(); });
+  }
+  renderTop(); renderSegs();
+}
+async function scanClean() {
+  S.cscan = true; renderClean();
+  try {
+    const out = await lim(() => run(`cd "$HOME/Library/Caches" 2>/dev/null && du -skx -- * .[!.]* 2>/dev/null`));
+    S.appc = out.split('\n').map(l => { const m = l.match(/^(\d+)\t(.+)$/); return m && {name:m[2], size:+m[1] * 1024}; })
+      .filter(a => a && a.size >= 1e5).sort((a, b) => b.size - a.size);
+  } catch { S.appc = []; }
+  await Promise.all(CLEAN.map(c => lim(() => run(duCmd([c.path]))).then(o => { S.clean[c.id] = (parseInt(o, 10) || 0) * 1024; }).catch(() => { S.clean[c.id] = 0; })));
+  S.cscan = false;
+  if (!S.selInit) { S.selInit = true; defaultSel(); }
+  const keys = new Set(cleanItems().map(i => i.key)); for (const k of [...S.sel]) if (!keys.has(k)) S.sel.delete(k);
+  renderClean();
+}
+function defaultSel() {
+  S.sel.clear();
+  for (const i of cleanItems()) if (!i.perm && !/^app:com\.apple\./.test(i.key)) S.sel.add(i.key);
+}
+const abs = p => p.startsWith('~/') ? S.home + '/' + p.slice(2) : p;
+
+/* ---------- cleaning ---------- */
+function openSheet() {
+  const sel = selected(); if (!sel.length || !S.native) return;
+  const t = sel.reduce((a, i) => a + i.size, 0);
+  $('sheetTitle').textContent = `Clean ${fmt(t)}?`;
+  $('sheetSub').textContent = `${sel.length} item${sel.length > 1 ? 's' : ''} selected.` + (sel.some(i => i.perm) ? ' The Trash is always emptied for good.' : '');
+  $('sheetList').innerHTML = sel.map(i => `<li><span>${esc(i.name)}</span><b>${fmt(i.size)}</b></li>`).join('');
+  $('prog').textContent = ''; $('go').disabled = false; $('cancel').disabled = false;
+  $('sheet').showModal();
+}
+async function doClean() {
+  const sel = selected(), mode = $('mTrash').checked ? 'trash' : 'del';
+  $('go').disabled = $('cancel').disabled = true;
+  const before = S.free, expect = sel.reduce((a, i) => a + i.size, 0);
+  const targets = [];
+  for (const it of sel) for (const p of it.paths) {
+    if (it.self) targets.push({p:abs(p), perm:false});
+    else { try { for (const e of await D.fs.readdir(abs(p))) targets.push({p:abs(p) + '/' + e.name, perm:it.perm}); } catch { targets.push({p:null, err:true}); } }
+  }
+  let ok = 0, fail = 0;
+  for (const [n, t] of targets.entries()) {
+    $('prog').textContent = `Cleaning ${n + 1} of ${targets.length}…`;
+    if (t.err) { fail++; continue; }
+    try { if (mode === 'trash' && !t.perm) await D.shell.trashItem(t.p); else await D.fs.rm(t.p, {recursive:true, force:true}); ok++; }
+    catch { fail++; }
+  }
+  $('sheet').close();
+  await new Promise(r => setTimeout(r, 1500));
+  await poll();
+  const freed = Math.max(0, S.free - before);
+  const msg = mode === 'trash' && !sel.every(i => i.perm)
+    ? `Moved about ${fmt(expect)} to the Trash. Empty the Trash to free the space.`
+    : `Cleared about ${fmt(expect)} · free space up ${fmt(freed)}.`;
+  toast(msg + (fail ? ` ${fail} protected item${fail > 1 ? 's' : ''} skipped.` : ''));
+  D.notification?.show({body:msg}).catch(() => {});
+  scanClean(); scanSegs(['cache', 'dev', 'trash', 'lib']);
+}
+
+/* ---------- menu bar + icons ---------- */
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.shadowColor = '#0003'; g.shadowBlur = 10; g.shadowOffsetY = 4;
+  g.beginPath(); g.roundRect(24, 22, 208, 208, 48);
+  const gr = g.createLinearGradient(0, 22, 0, 230); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#dedee4'); g.fillStyle = gr; g.fill();
+  g.shadowColor = 'transparent';
+  g.lineWidth = 30; g.strokeStyle = '#e5e5ea'; g.beginPath(); g.arc(128, 126, 62, 0, Math.PI * 2); g.stroke();
+  const cols = ['#0a84ff', '#ff9f0a', '#ff375f', '#bf5af2', '#5e5ce6', '#ff453a', '#8e8e93'], fr = [.18, .12, .12, .09, .13, .07, .11];
+  let a = -Math.PI / 2;
+  fr.forEach((f, i) => { g.strokeStyle = cols[i]; g.beginPath(); g.arc(128, 126, 62, a + .025, a + f * Math.PI * 2 - .025); g.stroke(); a += f * Math.PI * 2; });
+  g.fillStyle = '#1d1d1f'; g.beginPath(); g.roundRect(104, 116, 48, 22, 6); g.fill(); g.fillStyle = '#30d158'; g.beginPath(); g.arc(143, 127, 4, 0, 7); g.fill();
+  return c.toDataURL('image/png');
+}
+function trayIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 36; const g = c.getContext('2d');
+  g.lineWidth = 3; g.strokeStyle = g.fillStyle = '#000';
+  g.beginPath(); g.roundRect(3, 10, 30, 16, 4); g.stroke();
+  g.beginPath(); g.roundRect(7, 14, 15, 8, 2); g.fill();
+  return c.toDataURL('image/png');
+}
+let TRAY = '', trayKey = '';
+function updateTray() {
+  if (!S.trayOk || !S.total) return;
+  const title = fmt(S.free), cl = fmt(cleanTotal()), key = title + cl;
+  if (key === trayKey) return; trayKey = key;
+  D.tray.set({icon:TRAY, title, toolTip:`${fmt(S.free)} available of ${fmt(S.total)}`, menu:[
+    {label:`${fmt(S.free)} available of ${fmt(S.total)}`, enabled:false},
+    {label:`Cleanable caches: ${cl}`, enabled:false},
+    {type:'separator'},
+    {label:'Open Storage Viewer', click:() => D.window.show()},
+    {label:'Rescan', click:rescan},
+  ]}).catch(() => { S.trayOk = false; });
+}
+function rescan() { if (!S.native) return; S.hist.length = Math.min(S.hist.length, 300); scanSegs(); scanClean(); poll(); }
+
+/* ---------- events ---------- */
+$('rescan').onclick = () => S.native ? rescan() : toast('Install the app to scan your own disk.');
+$('cleanBtn').onclick = openSheet;
+$('cancel').onclick = () => $('sheet').close();
+$('go').onclick = doClean;
+$('clList').addEventListener('change', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (k === '*apps') cleanItems().filter(i => i.key.startsWith('app:')).forEach(i => e.target.checked ? S.sel.add(i.key) : S.sel.delete(i.key));
+  else e.target.checked ? S.sel.add(k) : S.sel.delete(k);
+  renderClean();
+});
+$('clList').addEventListener('click', e => { if (e.target.closest('#tog')) { S.open = !S.open; renderClean(); } });
+$('segList').addEventListener('click', e => {
+  const b = e.target.closest('.go'); if (!b) return;
+  if (!S.native) return toast('Install the app to open folders.');
+  D.shell.showItemInFolder(abs(b.dataset.p)).catch(err => toast('Can’t open: ' + err.message));
+});
+
+/* ---------- start ---------- */
+function sample() {
+  Object.assign(S, {total:SAMPLE.total, free:SAMPLE.free, seg:{...SAMPLE.seg}, clean:{...SAMPLE.clean}, appc:SAMPLE.appc.map(([name, size]) => ({name, size}))});
+  const now = Date.now(); S.hist = Array.from({length:60}, (_, i) => ({t:now - (59 - i) * 10000, f:SAMPLE.free - 1.8e9 + i * 3e7 + Math.sin(i / 4) * 2e8}));
+  defaultSel(); render();
+  $('liveTxt').textContent = 'Sample';
+}
+async function startLive() {
+  $('gate').classList.remove('on');
+  S.native = true; document.body.classList.add('native');
+  Object.assign(S, {total:0, free:0, seg:{}, clean:{}, appc:[], hist:[], selInit:false}); S.sel.clear(); S.denied.clear(); render();
+  try { S.home = await D.os.homedir(); } catch { S.home = ''; }
+  try { S.vol = (await run(`diskutil info / | awk -F': *' '/Volume Name/{print $2; exit}'`)).trim(); if (S.vol) $('vol').textContent = S.vol; } catch {}
+  await poll(); setInterval(poll, 2000); setInterval(tick, 1000); tick();
+  scanSegs(); scanClean();
+  try { if ((await D.permissions.state('menu-bar')) === 'granted') { S.trayOk = true; updateTray(); } } catch {}
+  D.Menu?.setApplicationMenu([{role:'editMenu'}, {label:'Storage', submenu:[
+    {label:'Rescan', accelerator:'CmdOrCtrl+R', click:rescan},
+    {label:'Clean selected…', accelerator:'CmdOrCtrl+K', click:openSheet}]}]).catch(() => {});
+}
+async function gate() {
+  const st = await D.permissions.state().catch(() => ({}));
+  if (st['full-access'] === 'granted') return startLive();
+  $('gate').classList.add('on');
+  if (st['full-access'] === 'denied') { $('gateTxt').textContent = 'Access was turned off. Turn on full access in the app’s permissions to measure folders and clean caches.'; $('grant').textContent = 'Open permissions'; }
+  else if (st['full-access'] === 'unavailable') { $('gateTxt').textContent = 'Full access isn’t available for this app right now. Try again in a moment.'; $('grant').textContent = 'Try again'; }
+  $('grant').onclick = async () => {
+    try {
+      if (st['full-access'] === 'denied') await D.permissions.manage();
+      else await D.permissions.request(['full-access', 'menu-bar', 'notifications']);
+    } catch (e) { $('gateTxt').textContent = 'Couldn’t ask: ' + e.message; }
+    gate();
+  };
+}
+
+sample();
+D = await (window.claude?.use?.('desktop') ?? Promise.resolve(null)).catch(() => null);
+if (D?.fs) {
+  TRAY = trayIcon();
+  D.app.dock.setIcon(drawIcon()).catch(() => {});
+  D.window.setOptions({titleBarStyle:'hiddenInset', width:1000, height:760, minWidth:640, minHeight:540}).catch(() => {});
+  gate();
+} else {
+  $('banner').classList.add('on');
+  const st = await D?.install?.state?.().catch(() => 'unavailable');
+  const b = $('install');
+  const offer = s => {
+    if (s === 'opened' || s === 'cancelled') return;
+    const open = s === 'installed' && D.install.open;
+    if (open || s === 'available') { b.hidden = false; b.textContent = open ? 'Open app' : 'Install as app'; b.onclick = () => D.install[open ? 'open' : 'request']().then(offer, () => {}); }
+    else { b.hidden = true; $('bannerTxt').textContent = 'Sample numbers. Open this page in the Claude desktop app and choose Install as app to see your own disk live.'; }
+  };
+  offer(st);
+}
+}
+</script>
+</body>
+</html>
