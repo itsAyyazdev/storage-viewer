@@ -1,28 +1,40 @@
 # Storage Viewer
 
-A live disk-space viewer and cache cleaner for macOS. It shows your whole disk as one segmented bar, refreshes free space every 2 seconds, puts free space in the menu bar, and clears the caches you tick.
+See what fills your Mac, live, and clear the parts you don't need.
 
-It is one HTML file. It runs as a Mac app through the [Claude desktop app](https://claude.ai/download): you install it from a Claude artifact.
+Storage Viewer shows the whole disk as one segmented bar and a map you can click into, folder by folder. It also cleans caches and finds large files.
 
-| Before cleaning | After cleaning |
+![Map of the whole disk](screenshots/map-dark.png)
+
+It is one HTML file. It runs as a Mac app through the [Claude desktop app](https://claude.ai/download): you install it from a Claude artifact. The screenshots in this section use the built-in sample data.
+
+| Clean up | Large files |
 | --- | --- |
-| ![Before: 5.45 GB free, 99% full](screenshots/before.png) | ![After: 24.9 GB free, 95% full](screenshots/after.png) |
-
-These are real screenshots from one Mac. One click on **Clean** freed about 19.5 GB: free space went from 5.45 GB (99% full) to 24.9 GB (95% full).
+| ![Clean up tab](screenshots/clean.png) | ![Large files tab](screenshots/files.png) |
+| **Inside a folder** | **Light mode** |
+| ![Inside App data](screenshots/folder.png) | ![Light mode](screenshots/map-light.png) |
 
 ## Features
 
-- **Segmented storage bar.** The disk is split into Applications, Documents, Desktop, Downloads, Photos/Music/Movies, Developer, App data, Caches & logs, Trash, System & other, and free space. Hover over a segment to see its size.
-- **Live free space.** `df` runs every 2 seconds. A trend line shows the last 10 minutes, with "X freed / used in the last minute".
-- **Breakdown list.** Each category shows its size, measured with `du`, and a button that opens the folder in Finder.
-- **Cache cleaner.** It finds app caches (`~/Library/Caches`, per app), logs, Xcode DerivedData, Simulator caches, and npm, Bun and Gradle caches, plus the Trash, each with its size.
-- **Safe defaults.** Apple system caches (`com.apple.*`) and the Trash start unticked. Before anything is removed, a confirmation sheet lists every item and asks you to choose **Delete now** or **Move to Trash**.
-- **Menu bar item** that shows free space, with Open, Rescan and how much cache can be cleaned.
-- **Notifications** when the disk drops below 5% free and after a clean.
-- **Keyboard shortcuts:** <kbd>⌘R</kbd> rescan, <kbd>⌘K</kbd> clean selected.
-- Light and dark mode, and reduced motion is respected.
+- **Segmented bar and map.** 15 categories in 4 groups: your files, apps and tools, caches and Trash, and macOS. Click any part to open it, down to single files. Switch to a list with one click.
+- **Live numbers.** Free space and disk activity refresh every 2 seconds, with a trend of the last 10 minutes. You also see purgeable space, SSD health and swap memory.
+- **What changed.** Each category shows how much it grew or shrank since an earlier measurement.
+- **Honest totals.** Space that macOS doesn't let the app read is shown as "Not readable" instead of being hidden, and partly private folders carry a lock.
+- **Clean up.** Caches are listed with app names and icons, split into *Safe to clean* and *Check first*. Apple's own caches, the Trash and slow downloads such as AI models start unticked. So do caches of apps that are open.
+- **Large files.** Every file over 200 MB in your home folder (except the Trash), by type, sorted by size or age. Show it in Finder or move it to the Trash.
+- **Menu bar item and mini window** to keep an eye on free space.
+- **Opens with your last results.** It measures again only if they are more than 30 minutes old.
+- Light and dark mode, keyboard access, and reduced motion is respected.
 
-![Confirmation sheet](screenshots/confirm.png)
+Shortcuts: <kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> switch tabs, <kbd>⌘R</kbd> measures again, <kbd>⇧⌘M</kbd> opens the mini window, <kbd>Esc</kbd> goes up one folder.
+
+## A real clean-up
+
+One clean on a real Mac took free space from 5.45 GB (99% full) to 24.9 GB (95% full). These screenshots are from the first version of the app; the design has changed since.
+
+| Before | After |
+| --- | --- |
+| ![Before: 5.45 GB free](screenshots/before.png) | ![After: 24.9 GB free](screenshots/after.png) |
 
 ## Install
 
@@ -49,35 +61,39 @@ The app's manifest (`claude-artifacts-manifest` in `index.html`) asks for:
 
 | Permission | Used for |
 | --- | --- |
-| `full-access` | Running `df`, `du`, `diskutil` and `find`, reading folders, and deleting or trashing the caches you choose |
+| `full-access` | Running macOS tools (`df`, `du`, `iostat`, `diskutil`, `find`, `osascript`), reading folder sizes, and removing what you choose |
 | `menu-bar` | The free-space item in the macOS menu bar |
-| `notifications` | Low-disk warning and "cleaned X" messages |
+| `notifications` | Low-disk warning and the result of a clean |
 
-macOS also protects some folders. If **Documents**, **Desktop**, **Downloads** or **Trash** show **No access**, allow the app in **System Settings › Privacy & Security › Files and Folders** (or **Full Disk Access**), then press **Rescan**. Until then, their size is counted in "System & other".
+macOS also protects some folders. A lock next to a category means part of it is private, and that space is counted in "Not readable". To measure more, allow the app in **System Settings › Privacy & Security › Full Disk Access**, then measure again.
+
+Nothing leaves your Mac. The app makes no network requests of its own.
 
 ## What it cleans
 
-| Item | Path | Notes |
+| Item | Path | Starts ticked |
 | --- | --- | --- |
-| App caches | `~/Library/Caches/*` | Each app folder can be ticked on its own; `com.apple.*` start unticked |
-| Logs | `~/Library/Logs/*` | App and crash logs |
-| Xcode DerivedData | `~/Library/Developer/Xcode/DerivedData/*` | Xcode rebuilds it |
-| Simulator caches | `~/Library/Developer/CoreSimulator/Caches/*` | |
-| npm cache | `~/.npm/_cacache/*` | |
-| Bun cache | `~/.bun/install/cache/*` | |
-| Gradle caches | `~/.gradle/caches/*` | |
-| Trash | `~/.Trash/*` | Always deleted for good; unticked by default |
+| App caches | `~/Library/Caches/*` | Yes, unless the app is open |
+| Logs | `~/Library/Logs` | Yes |
+| Xcode build data | `~/Library/Developer/Xcode/DerivedData` | Yes, unless Xcode is open |
+| Simulator caches | `~/Library/Developer/CoreSimulator/Caches` | Yes |
+| npm, Bun, Gradle | `~/.npm/_cacache`, `~/.bun/install/cache`, `~/.gradle/caches` | Yes |
+| Apple app caches | `~/Library/Caches/com.apple.*` and similar | No |
+| Tool caches and AI models | `~/.cache/*` over 50 MB | No |
+| iOS device support, Cargo, Dart packages | `~/Library/Developer/Xcode/iOS DeviceSupport`, `~/.cargo/registry`, `~/.pub-cache/hosted` | No |
+| Trash | `~/.Trash` | No, and always deleted for good |
 
-Only items that exist and are larger than zero are listed. It never touches your documents, photos, apps or anything outside these paths.
+A dialog lists everything before anything is removed. You choose **Delete now** or **Move to Trash**, and you can stop halfway. The cleaner doesn't follow links out of a cache folder, and it skips files macOS protects.
 
-Apps rebuild their caches when they need them, so the first launch after a clean can be a little slower. Quit big apps (browsers, Xcode) before cleaning for the best result. Files an app has locked, or that macOS protects, are skipped and counted in the result message.
+Outside the cleaner, the app removes a file only when you pick **Move to Trash** on it and confirm. That option appears only for items inside Documents, Desktop, Downloads, Movies, Music, Pictures and cache folders.
 
 ## How it works
 
-- **Free space:** `df -k /System/Volumes/Data` every 2 s. Used space = container size − available, which matches Finder on APFS.
-- **Categories:** `du -skx` per folder, at most 3 at a time. "App data" is `~/Library` without Caches, Logs and Developer. "System & other" is used space minus everything measured.
-- **Cleaning:** each child of a selected folder is removed with `fs.rm` (Delete now) or moved with `shell.trashItem` (Move to Trash). Free space is read again afterwards to show what was really freed.
-- **Desktop APIs:** the `desktop` capability of Claude artifacts. It provides `childProcess`, `fs`, `shell`, `tray`, `notification`, `Menu` and the Dock icon. The app icon and menu bar icon are drawn on a canvas at startup.
+- **Free space:** `df -k` every 2 s. Used space is the size of the APFS container minus what is available.
+- **Categories:** one `du -skx` per folder, a few at a time, so sizes appear as they are counted. A full pass took about 50 seconds on a 494 GB disk that was 96% full.
+- **Not readable:** used space on the data volume minus everything that was measured.
+- **App names, icons, open apps and purgeable space:** JavaScript for Automation (`osascript`).
+- **Desktop APIs:** the `desktop` capability of Claude artifacts. The app icon and menu bar icon are drawn on a canvas at startup.
 
 ## Project layout
 
@@ -86,15 +102,15 @@ storage-viewer/
 ├── index.html        # the whole app: HTML, CSS and JS
 ├── README.md
 └── screenshots/
-    ├── before.png
-    ├── confirm.png
-    └── after.png
+    ├── map-dark.png, map-light.png, folder.png, clean.png, files.png   # sample data
+    └── before.png, confirm.png, after.png                               # first version, real clean
 ```
 
 ## Caveats
 
-- macOS only (it uses `df`, `du` and `diskutil` paths from macOS).
-- "Available" does not include purgeable space, so Finder may show a slightly higher number.
+- macOS only.
+- Free space doesn't include purgeable space, so Finder may show a higher number.
+- APFS can share data between copies of a file. `du` counts each copy in full, so some folders can look larger than the space you would get back.
 - Sizes use decimal units (1 GB = 1,000,000,000 bytes), as Finder does.
 
 ## License

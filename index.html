@@ -4,459 +4,870 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Storage Viewer</title>
-<meta name="claude:search" content="A Mac app that shows disk usage live as one large segmented bar, split into applications, documents, desktop, downloads, media, developer files, app data, caches, trash and system. Free space refreshes every two seconds with a small trend line and also sits in the menu bar. A cache cleaner lists app caches, logs and developer caches with their sizes so you can tick what to clear and delete it or move it to the Trash. Looks like the macOS storage settings panel; a disk space analyzer and cleaner utility.">
+<meta name="claude:search" content="A Mac app that shows disk usage live: one segmented bar for the whole disk, a grouped list of what fills it, and a treemap you click into folder by folder. It also has a cache cleaner with app icons and a safe or check-first rating, a finder for large and old files, a menu bar item and a mini window. Compact, dark or light, in blue, orange and green on neutral. Similar to a disk space analyzer, disk map or cleaner utility.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","menu-bar","notifications"]}</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f5f5f7,#1c1c1e);--card:light-dark(#fff,#2c2c2e);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#6e6e73,#a1a1a6);--line:light-dark(#e5e5ea,#3a3a3c);--track:light-dark(#e8e8ed,#3a3a3c);--sys:light-dark(#aeaeb2,#636366);--accent:#0a84ff;--red:light-dark(#d70015,#ff453a)}
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f4f6,#17171a);--pane:light-dark(#fff,#1f1f23);--ink:light-dark(#19191d,#f2f2f5);--sub:light-dark(#62626b,#a0a0aa);
+--line:light-dark(#00000014,#ffffff14);--fill:light-dark(#0000000d,#ffffff12);--fill2:light-dark(#0000001a,#ffffff20);
+--files:light-dark(#4f6fe6,#6f8bf5);--apps:light-dark(#ee6a3c,#f0763f);--clean:light-dark(#00a58a,#12b08c);--mac:light-dark(#a3a3ad,#85858f);--lock:light-dark(#c4c4cc,#5a5a64);
+--tint:light-dark(#fff,#fff);--cell:light-dark(#fff,#141417);--cellink:light-dark(#15151a,#fff);--warn:light-dark(#b3261e,#ff8a80);
+--ease:cubic-bezier(.22,.8,.24,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
-header{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px max(20px,4vw);-webkit-app-region:drag;app-region:drag;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(20px)}
-.native header{padding-left:86px}
-header button,header a{-webkit-app-region:no-drag;app-region:no-drag}
-header strong{font-size:15px;font-weight:600}
-#live{display:flex;align-items:center;gap:7px;color:var(--sub);font-size:13px;margin-left:auto}
-#live i{width:8px;height:8px;border-radius:50%;background:#30d158;box-shadow:0 0 0 0 #30d15888;animation:pulse 2s infinite}
-#live.off i{background:var(--sys);animation:none}
-@keyframes pulse{70%{box-shadow:0 0 0 7px #30d15800}100%{box-shadow:0 0 0 0 #30d15800}}
-.btn{min-height:32px;padding:5px 14px;border-radius:8px;background:var(--card);box-shadow:0 0 0 .5px var(--line),0 1px 2px #0000000f;font-size:13px;font-weight:500}
-.btn:hover{background:color-mix(in srgb,var(--card) 90%,var(--ink))}
-.btn.pri{background:var(--accent);color:#fff;box-shadow:none}
-.btn.pri:hover{background:#0071e3}
-.btn.dng{background:var(--red);color:#fff;box-shadow:none}
-.btn:disabled{opacity:.45;cursor:default}
-main{max-width:1240px;margin:0 auto;padding:4px max(20px,4vw) 40px}
-#banner{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,var(--card));font-size:14px}
-#banner.on{display:flex}
-#banner p{margin:0;flex:1 1 260px}
-.hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:8px 0 18px}
-.disk{width:64px;height:64px}
-.hero h1{margin:0;font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
-.hero p{margin:4px 0 0;color:var(--sub);font-size:14px}
-.free{text-align:right}
-.free b{display:block;font-size:clamp(34px,5vw,48px);line-height:1.05;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.free span{color:var(--sub);font-size:14px}
-#bar{display:flex;gap:2px;height:46px;border-radius:11px;overflow:hidden;background:var(--track)}
-#bar i{display:flex;align-items:center;padding:0 8px;color:#fff;font:600 12px/1 inherit;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:width .6s cubic-bezier(.2,.8,.2,1);text-shadow:0 1px 1px #0003}
-#bar i.st{background-image:repeating-linear-gradient(135deg,#ffffff33 0 6px,transparent 6px 12px)!important;background-size:17px 17px;animation:slide 1s linear infinite}
-@keyframes slide{to{background-position:17px 0}}
-.trend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 22px;color:var(--sub);font-size:13px}
-#spark{flex:1 1 180px;height:34px;display:block}
-#delta{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);font-weight:500}
-.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:auto minmax(0,1fr)}.free{grid-column:1/-1;text-align:left}}
-.card{background:var(--card);border-radius:12px;box-shadow:0 0 0 .5px var(--line),0 1px 3px #0000000d;overflow:hidden}
-.card h2{display:flex;align-items:center;gap:10px;margin:0;padding:14px 16px 10px;font-size:15px;font-weight:600}
-.card h2 small{margin-left:auto;color:var(--sub);font-weight:400;font-size:13px}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+.glass body{background:color-mix(in srgb,var(--bg) 62%,transparent)}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default;text-align:start}
+:focus-visible{outline:2px solid var(--files);outline-offset:2px}
 ul{list-style:none;margin:0;padding:0}
-.seg li{display:grid;grid-template-columns:12px minmax(0,1fr) 90px 78px 30px;align-items:center;gap:12px;padding:9px 16px;border-top:.5px solid var(--line)}
-.seg .dot{width:12px;height:12px;border-radius:4px}
-.seg b{display:block;font-weight:500;font-size:14px}
-.seg small,.cl small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mb{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
-.mb span{display:block;height:100%;border-radius:3px;transition:width .6s}
-.sz{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
-.sz.wait{color:var(--sub)}
-.go{width:30px;height:30px;border-radius:7px;color:var(--sub);display:grid;place-items:center}
-.go:hover{background:var(--track);color:var(--ink)}
-@media(max-width:520px){.seg li{grid-template-columns:12px minmax(0,1fr) 70px 30px}.seg .mb{display:none}}
-.cl li{border-top:.5px solid var(--line)}
-.cl label,.cl .row{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:9px 16px;cursor:pointer}
-.cl label:hover{background:color-mix(in srgb,var(--track) 45%,transparent)}
-.cl input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
-.cl .n{font-size:14px;font-weight:500}
-.cl .sub label{padding-left:50px;grid-template-columns:22px minmax(0,1fr) auto}
-.cl .sub .n{font-weight:400;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
-.tog{width:28px;height:28px;border-radius:6px;color:var(--sub);display:grid;place-items:center;transition:transform .2s}
-.tog[aria-expanded=true]{transform:rotate(90deg)}
-.cl .sub{display:none;max-height:340px;overflow:auto}
-.cl .sub.open{display:block}
-.foot{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:.5px solid var(--line);background:color-mix(in srgb,var(--track) 30%,var(--card))}
-.foot p{margin:0;flex:1;font-size:13px;color:var(--sub)}
-.foot p b{display:block;color:var(--ink);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.hint{padding:10px 16px 14px;color:var(--sub);font-size:13px;margin:0;border-top:.5px solid var(--line)}
-.empty{padding:18px 16px;color:var(--sub);font-size:14px}
-#gate{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);place-items:center;padding:24px}
-#gate.on{display:grid}
-#gate div{max-width:440px;text-align:center}
-#gate h2{font-size:24px;margin:14px 0 6px}
-#gate p{color:var(--sub);margin:0 0 18px}
-dialog{border:0;border-radius:14px;padding:0;width:min(460px,92vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0005}
-dialog::backdrop{background:#0004}
-dialog section{padding:20px 22px}
-dialog h3{margin:0 0 4px;font-size:17px}
-dialog p{margin:0 0 12px;color:var(--sub);font-size:14px}
-#sheetList{max-height:200px;overflow:auto;margin:0 0 14px;border-radius:8px;background:var(--bg);font-size:13px}
-#sheetList li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-top:.5px solid var(--line)}
-#sheetList li:first-child{border:0}
-#sheetList span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.opt{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14px;cursor:pointer}
-.opt input{margin-top:3px;accent-color:var(--accent)}
-.opt small{display:block;color:var(--sub);font-size:13px}
-dialog footer{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px;border-top:.5px solid var(--line)}
-#prog{font-size:13px;color:var(--sub);margin-right:auto;align-self:center}
-#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;padding:11px 18px;border-radius:12px;background:#1d1d1f;color:#fff;font-size:14px;box-shadow:0 10px 30px #0004;transition:.3s;pointer-events:none;max-width:90vw;z-index:30}
+.num{font-variant-numeric:tabular-nums}
+.sub{color:var(--sub)}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+svg.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+
+/* title bar */
+header{display:flex;align-items:center;gap:10px;flex:none;height:46px;padding:0 14px;-webkit-app-region:drag;app-region:drag}
+.native header{padding-left:86px}
+header h1{margin:0;font-size:13px;font-weight:600;white-space:nowrap}
+header button{-webkit-app-region:no-drag;app-region:no-drag}
+.tabs{display:flex;gap:2px;margin-inline:auto;padding:2px;border-radius:9px;background:var(--fill)}
+.tabs button{height:26px;padding:0 13px;border-radius:7px;color:var(--sub);font-weight:500;white-space:nowrap}
+.tabs button[aria-selected=true]{background:light-dark(#fff,#ffffff26);color:var(--ink);box-shadow:0 1px 2px #00000026}
+.tabs b{font-weight:500;color:light-dark(#007a66,#4fd3b4);margin-left:5px}
+#live{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;white-space:nowrap}
+#live i{width:7px;height:7px;border-radius:50%;background:var(--clean)}
+#live.off i{background:var(--mac)}#live.busy i{animation:blink 1.1s ease-in-out infinite alternate}
+@keyframes blink{to{opacity:.25}}
+.icb{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;color:var(--sub);flex:none}
+.icb:hover{background:var(--fill);color:var(--ink)}.icb:active{background:var(--fill2)}
+.icb[aria-pressed=true]{background:var(--fill2);color:var(--ink)}
+.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+/* overview */
+#over{flex:none;padding:2px 18px 14px}
+.top{display:flex;align-items:flex-end;gap:26px;margin-bottom:12px}
+#hero{flex:none}
+#free{font-size:48px;line-height:1;font-weight:650;letter-spacing:-.03em}
+#free small{font-size:22px;font-weight:600;letter-spacing:-.01em;margin-left:5px}
+#cap{margin-top:5px;color:var(--sub)}#cap b{color:var(--warn);font-weight:600}
+.stats{display:flex;flex:1;justify-content:flex-end}
+.stats>*{padding:0 16px;border-left:1px solid var(--line)}.stats>:last-child{padding-right:0}
+.stats span{display:block;color:var(--sub);font-size:12px;white-space:nowrap}
+.stats strong{display:block;font-size:17px;line-height:1.3;font-weight:600;white-space:nowrap}
+button.stat:hover strong{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.sp{display:flex;align-items:flex-end;gap:10px}.sp svg{width:78px;height:30px;flex:none;overflow:visible}
+#bar{display:flex;gap:3px;height:28px}
+#bar .g{display:flex;gap:1px;border-radius:5px;overflow:hidden;transition:flex-grow .6s var(--ease)}
+#bar button{height:100%;padding:0 0 0 7px;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:600;color:#0c0c11;transition:flex-grow .6s var(--ease),opacity .15s}
+#bar.dim button:not(.on){opacity:.35}
+#bar button:focus-visible{outline-offset:-2px;outline-color:var(--ink)}
+.hatch{background-image:repeating-linear-gradient(135deg,#ffffff30 0 4px,transparent 4px 8px)}
+
+/* main */
+main{flex:1;min-height:0;display:flex;border-top:1px solid var(--line)}
+main>section{flex:1;display:flex;min-height:0}
+#side{flex:none;width:262px;overflow:auto;padding:8px 8px 12px;border-right:1px solid var(--line)}
+#side h2{display:flex;align-items:center;gap:8px;margin:0;padding:10px 8px 4px;font-size:12px;font-weight:600;color:var(--sub)}
+#side h2:first-child{padding-top:4px}
+#side h2 span:last-child{margin-left:auto}
+.row{display:flex;align-items:center;gap:8px;width:100%;height:25px;padding:0 8px;border-radius:6px}
+.row:hover{background:var(--fill)}.row[aria-current=true]{background:var(--fill2)}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+.row .ell{flex:1}.row em{font-style:normal;font-size:12px;color:var(--sub);white-space:nowrap}
+.row .num:last-child{min-width:58px;text-align:right}
+#side em .ic{width:13px;height:13px}#since{margin:10px 8px 0;font-size:12px;color:var(--sub)}#since:empty{display:none}
+.pane{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--pane)}
+.crumb{display:flex;align-items:center;gap:2px;flex:none;height:40px;padding:0 10px 0 12px}
+.crumb nav{display:flex;align-items:center;flex:1;overflow:hidden}
+.crumb nav button{padding:3px 6px;border-radius:5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.crumb nav button:hover{background:var(--fill);color:var(--ink)}.crumb nav button:last-of-type{color:var(--ink);font-weight:600}
+.crumb nav .ic{width:10px;height:10px;color:var(--sub)}
+#msum{padding:0 8px;color:var(--sub);white-space:nowrap}
+#map.now .cell{transition:none}#map{position:relative;display:flex;flex:1;margin:0 12px 12px;overflow:hidden;border-radius:8px}
+.cell{position:absolute;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;padding:6px 8px;border-radius:5px;color:var(--cellink);transition:left .45s var(--ease),top .45s var(--ease),width .45s var(--ease),height .45s var(--ease),opacity .2s,filter .12s;animation:pop .3s var(--ease)}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.cell:hover,.cell:focus-visible{filter:brightness(1.1)}
+.cell:focus-visible{outline-offset:-3px;outline-color:var(--ink)}
+.cell b,.cell span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell b,.cell span{flex:none;max-width:100%}.cell b{font-weight:600;font-size:13px}.cell.wrap b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}.cell.slim{padding:5px 6px}.cell.slim span{display:none}.cell span{font-size:12px;opacity:.82}
+.cell.big{padding:10px 12px}.cell.big b{font-size:15px}.cell.big span{font-size:13px}
+.cell.none{padding:0}.cell.none b,.cell.none span{display:none}
+.cell.one b{display:block}.cell.one span{display:none}
+.cell img{position:absolute;right:8px;bottom:8px;width:28px;height:28px}.cell:not(.big) img{display:none}
+.cell.free{background:none!important;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}
+#mlist{flex:1;overflow:auto;padding:0 12px 12px}
+.li{display:grid;grid-template-columns:20px minmax(0,1fr) 120px 48px 70px;align-items:center;gap:10px;width:100%;height:30px;padding:0 8px;border-radius:6px}
+.li:hover{background:var(--fill)}
+.mb{height:5px;border-radius:3px;background:var(--fill)}.mb i{display:block;height:100%;border-radius:3px}
+.li .num{text-align:right}
+.msg{margin:auto;max-width:400px;padding:24px;text-align:center;color:var(--sub);line-height:1.5}
+.msg h3{margin:0 0 6px;font-size:16px;color:var(--ink)}.msg p{margin:0 0 14px}
+.msg ul{margin:0 0 16px;text-align:start;font-size:12px;max-height:150px;overflow:auto}
+
+/* clean + files */
+.list{flex:1;overflow:auto;padding:4px 14px 16px;background:var(--pane)}
+.list h2{position:sticky;top:-4px;z-index:2;display:flex;align-items:baseline;gap:8px;margin:0 -14px;padding:14px 22px 6px;background:var(--pane);font-size:13px;font-weight:600}
+.list h2 small{font-size:12px;font-weight:400;color:var(--sub)}.list h2 button{margin-left:auto;color:var(--sub);font-weight:400;font-size:12px}.list h2 button:hover{color:var(--ink)}
+.ci{display:grid;grid-template-columns:16px 26px minmax(0,1fr) auto 72px;align-items:center;gap:10px;height:40px;padding:0 8px;border-radius:7px}
+.ci:hover{background:var(--fill)}
+.ci .t{line-height:1.25}.ci .t span{display:block}.ci .t .sub{font-size:12px}
+.ci .num,.fi .num{text-align:right;font-weight:500}
+.tag{padding:2px 7px;border-radius:5px;background:var(--fill);color:var(--sub);font-size:12px;white-space:nowrap}
+.av{width:26px;height:26px;display:grid;place-items:center;color:var(--sub)}.av img{width:26px;height:26px}
+.av.gl{border-radius:7px;background:var(--fill)}
+input[type=checkbox],input[type=radio]{width:15px;height:15px;margin:0;accent-color:light-dark(#008f77,#12b08c)}
+#sum{flex:none;width:264px;display:flex;flex-direction:column;gap:16px;padding:18px;border-left:1px solid var(--line);overflow:auto}
+#sum>*{flex:none}#sum h2{margin:0;font-size:12px;font-weight:500;color:var(--sub)}
+#stot{font-size:34px;line-height:1.1;font-weight:650;letter-spacing:-.02em}
+.ba{display:grid;gap:9px}.ba div{display:flex;justify-content:space-between;font-size:12px}.ba div span:first-child{color:var(--sub)}
+.ba .tr{display:flex;gap:2px;height:10px;margin-top:-5px;border-radius:5px;overflow:hidden;background:var(--fill)}
+.ba .tr i{background:var(--mac);transition:width .5s var(--ease)}.ba .tr i+i{background:var(--clean)}
+.opt{display:flex;gap:9px;padding:5px 0}.opt input{margin-top:1px;flex:none}.opt small{display:block;color:var(--sub);font-size:12px}
+.btn{height:30px;padding:0 14px;border-radius:8px;background:var(--fill2);font-weight:500;text-align:center;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.98)}
+.btn.go{background:var(--clean);color:#04211a;font-weight:600}.btn.red{background:light-dark(#c9372c,#e5534b);color:#fff}
+.btn.wide{width:100%;height:36px}.btn:disabled{opacity:.4;transform:none;filter:none}
+.pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 0 6px;position:sticky;top:-4px;background:var(--pane);z-index:2}
+.pill{height:26px;padding:0 10px;border-radius:7px;color:var(--sub)}.pill:hover{background:var(--fill)}.pill[aria-pressed=true]{background:var(--fill2);color:var(--ink);font-weight:500}
+.fi{display:grid;grid-template-columns:26px minmax(0,1fr) 96px 72px 60px;align-items:center;gap:10px;height:40px;padding:0 8px;border-radius:7px}
+.fi:hover{background:var(--fill)}.fi .t span{display:block}.fi .t{line-height:1.25}.fi .t .sub{font-size:12px;direction:rtl;text-align:left}
+.fi .act{display:flex;justify-content:flex-end;opacity:.6}.fi:hover .act,.fi:focus-within .act{opacity:1}
+
+/* floating */
+#tip{position:fixed;z-index:40;max-width:320px;padding:7px 10px;border-radius:8px;background:light-dark(#1d1d22,#38383f);color:#fff;font-size:12px;box-shadow:0 6px 24px #0005;pointer-events:none;opacity:0;transition:opacity .1s}
+#tip.on{opacity:1}#tip b{display:block;font-size:13px}#tip span{color:#ffffffb8;overflow-wrap:anywhere}
+#menu{position:fixed;z-index:50;min-width:210px;max-width:300px;padding:5px;border-radius:10px;background:light-dark(#fffffff5,#2c2c32f5);box-shadow:0 0 0 .5px var(--fill2),0 12px 36px #0006}
+#menu p{margin:0;padding:5px 9px 7px;color:var(--sub);font-size:12px;overflow-wrap:anywhere;border-bottom:1px solid var(--line);margin-bottom:4px}#menu p b{display:block;color:var(--ink);font-size:13px}
+#menu button{display:block;width:100%;padding:5px 9px;border-radius:6px}#menu button:hover,#menu button:focus-visible{background:var(--files);color:#fff;outline:0}
+dialog{width:min(430px,92vw);padding:0;border:0;border-radius:14px;background:var(--pane);color:var(--ink);box-shadow:0 0 0 .5px var(--fill2),0 24px 70px #0008}
+dialog[open]{animation:pop .22s var(--ease)}dialog::backdrop{background:#0006}
+dialog .in{padding:20px}dialog h3{margin:0 0 4px;font-size:17px}dialog p{margin:0 0 12px;color:var(--sub)}
+#dlist{max-height:190px;overflow:auto;border-radius:8px;background:var(--fill);padding:4px 0}
+#dlist li{display:flex;align-items:center;gap:9px;padding:4px 12px}#dlist li .ell{flex:1}
+.prog{height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin:14px 0 8px}.prog i{display:block;height:100%;width:0;background:var(--clean);border-radius:4px;transition:width .3s}
+dialog footer{display:flex;justify-content:flex-end;gap:8px;padding:0 20px 18px}
+#toast{position:fixed;left:50%;bottom:18px;z-index:60;max-width:88vw;padding:9px 15px;border-radius:10px;background:light-dark(#1d1d22,#3a3a42);color:#fff;box-shadow:0 10px 30px #0005;opacity:0;transform:translate(-50%,16px);transition:.25s var(--ease);pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#banner{display:flex;align-items:center;gap:12px;flex:none;margin:0 18px 12px;padding:7px 8px 7px 13px;border-radius:9px;background:color-mix(in srgb,var(--files) 16%,transparent)}
+#banner p{flex:1;margin:0}
+#gate{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:var(--bg);-webkit-app-region:drag;app-region:drag}
+#gate button{-webkit-app-region:no-drag;app-region:no-drag}
+#gate>div{max-width:400px;text-align:center}#gate h2{margin:14px 0 6px;font-size:22px;letter-spacing:-.01em}#gate p{margin:0 0 18px;color:var(--sub);font-size:14px;line-height:1.5}
+.logo{width:76px;height:76px}
+
+/* narrower windows, phones, and the mini window */
+@media(max-width:940px){.w1{display:none}}
+@media(max-width:760px){.w2{display:none}#side{width:208px}#side em:not(.lk){display:none}#sum{width:220px;padding:14px}.fi{grid-template-columns:26px minmax(0,1fr) 72px 60px}.fi .when{display:none}.li{grid-template-columns:20px minmax(0,1fr) 70px}.li .mb,.li .pc{display:none}}
+@media(max-width:620px) and (min-height:301px){
+body{overflow:auto;height:auto;min-height:100%}header{flex-wrap:wrap;height:auto;padding-block:8px}.tabs{order:9;width:100%;margin:0}.tabs button{flex:1;height:36px;padding:0 6px;text-align:center}#live{margin-left:auto}
+.top{gap:14px;flex-wrap:wrap}.stats{justify-content:flex-start}.stats>*{padding:0 14px 0 0;border:0}
+main>section{flex-direction:column}#side,#sum{width:auto;border:0}#side .row{height:36px}#map{min-height:380px;flex:none}.ci>:nth-child(4){display:none}.ci{grid-template-columns:16px 26px minmax(0,1fr) 72px}#p-map .pane,#sum{order:-1}#side em{display:inline}#mini{display:none}}
+@media(max-height:300px){
+main,.tabs,#banner,.w1,.w2,#rescan{display:none}header{height:36px}#live{margin-left:auto}#over{padding-top:0}#free{font-size:36px}#free small{font-size:18px}.top{gap:12px}.stats>*{padding:0 0 0 12px;border:0}#bar{height:22px}#bar button{font-size:0}}
+@media(prefers-reduced-motion:reduce){*,*::backdrop{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <strong>Storage Viewer</strong>
-  <span id="live" class="off"><i></i><span id="liveTxt">Connecting…</span></span>
-  <button class="btn" id="rescan">Rescan</button>
-</header>
-<main>
-  <div id="banner"><p id="bannerTxt">Sample numbers. Install this as a Mac app to see your own disk live and clean caches.</p><button class="btn pri" id="install" hidden>Install as app</button></div>
-
-  <section class="hero">
-    <svg class="disk" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d9de"/><stop offset="1" stop-color="#a7a7ad"/></linearGradient></defs><rect x="4" y="18" width="56" height="30" rx="6" fill="url(#dg)"/><rect x="4" y="18" width="56" height="30" rx="6" fill="none" stroke="#0000001f"/><rect x="8" y="40" width="48" height="4" rx="2" fill="#00000014"/><circle cx="52" cy="26" r="2" fill="#30d158"/></svg>
-    <div><h1 id="vol">Macintosh HD</h1><p id="cap">Reading disk…</p></div>
-    <div class="free"><b id="free">—</b><span>available</span></div>
-  </section>
-
-  <div id="bar" role="img" aria-label="Storage used by category"></div>
-  <div class="trend"><span>Free space, last 10 min</span><svg id="spark" aria-hidden="true"></svg><span id="delta">Steady</span></div>
-
-  <div class="grid">
-    <section class="card">
-      <h2>Breakdown <small id="segNote"></small></h2>
-      <ul class="seg" id="segList"></ul>
-    </section>
-    <section class="card cl">
-      <h2>Cache cleaner <small id="clNote"></small></h2>
-      <ul id="clList"><li class="empty">Looking for caches…</li></ul>
-      <p class="hint">Apps rebuild caches when needed. Quit big apps (browsers, Xcode) first for the best result. Apple system caches are left unticked.</p>
-      <div class="foot"><p>Selected<b id="selTotal">Zero KB</b></p><button class="btn pri" id="cleanBtn" disabled>Clean…</button></div>
-    </section>
+  <h1 id="vol">Macintosh HD</h1>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-map" data-tab="map" aria-selected="true">Map</button>
+    <button role="tab" id="t-clean" data-tab="clean" aria-selected="false">Clean up<b class="num" id="tclean"></b></button>
+    <button role="tab" id="t-files" data-tab="files" aria-selected="false">Large files</button>
   </div>
+  <span id="live" class="off"><i></i><span id="liveTxt">Starting</span></span>
+  <button class="icb" id="mini" aria-label="Mini window" title="Mini window"><svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><rect x="8" y="7.5" width="4.5" height="3.5" rx=".8" fill="currentColor"/></svg></button>
+  <button class="icb" id="rescan" aria-label="Measure again" title="Measure again"><svg class="ic" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.5 1.8v3h-3"/></svg></button>
+</header>
+
+<div id="over">
+  <div class="top">
+    <div id="hero"><div id="free" class="num">–</div><div id="cap">Reading disk…</div></div>
+    <div class="stats">
+      <button class="stat w2" id="st-clean"><span>Safe to clean</span><strong class="num" id="v-clean">–</strong></button>
+      <div class="w1" title="macOS clears this by itself when space runs low"><span>Purgeable</span><strong class="num" id="v-purge">–</strong></div>
+      <div class="w1"><span>SSD health</span><strong id="v-smart">–</strong></div>
+      <div class="sp w2"><div><span>Disk activity</span><strong class="num" id="v-io">–</strong></div><svg id="s-io" aria-hidden="true"></svg></div>
+      <div class="sp"><div><span>Free, last 10 min</span><strong class="num" id="v-delta">–</strong></div><svg id="s-free" aria-hidden="true"></svg></div>
+    </div>
+  </div>
+  <div id="bar" role="group" aria-label="Storage by category"></div>
+</div>
+
+<div id="banner" hidden><p id="bannerTxt">Sample numbers. Install this as a Mac app to see your own disk.</p><button class="btn go" id="install" hidden>Install as app</button></div>
+
+<main>
+  <section id="p-map" role="tabpanel" aria-labelledby="t-map">
+    <div id="side"></div>
+    <div class="pane">
+      <div class="crumb"><nav id="crumb" aria-label="Location"></nav><span id="msum" class="num"></span>
+        <button class="icb" id="reveal" aria-label="Show in Finder" title="Show in Finder" hidden><svg class="ic" viewBox="0 0 16 16"><path d="M1.5 12.5v-9h4l1.5 2h7.5v7z"/></svg></button>
+        <button class="icb" id="v-map" aria-pressed="true" aria-label="Map view" title="Map view"><svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="7" height="11" rx="1.2"/><rect x="10.5" y="2.5" width="4" height="5" rx="1"/><rect x="10.5" y="9.5" width="4" height="4" rx="1"/></svg></button>
+        <button class="icb" id="v-list" aria-pressed="false" aria-label="List view" title="List view"><svg class="ic" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+      </div>
+      <div id="map"></div><div id="mlist" hidden></div>
+    </div>
+  </section>
+  <section id="p-clean" role="tabpanel" aria-labelledby="t-clean" hidden>
+    <div class="list" id="clist"></div>
+    <aside id="sum">
+      <div><h2>Selected</h2><div id="stot" class="num">Zero KB</div></div>
+      <div class="ba" id="ba"></div>
+      <div>
+        <label class="opt"><input type="radio" name="mode" id="mDel" checked><span>Delete now<small>Frees space right away. Can’t be undone.</small></span></label>
+        <label class="opt"><input type="radio" name="mode" id="mTrash"><span>Move to Trash<small>Frees space when you empty the Trash.</small></span></label>
+      </div>
+      <button class="btn go wide" id="cleanBtn" disabled>Clean…</button>
+      <span class="sub" style="font-size:12px;line-height:1.45">Caches of apps that are open start unticked. Quit the app first, then tick it.</span>
+    </aside>
+  </section>
+  <section id="p-files" role="tabpanel" aria-labelledby="t-files" hidden><div class="list" id="flist"></div></section>
 </main>
 
-<div id="gate"><div>
-  <svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="18" width="56" height="30" rx="6" fill="#c7c7cc"/><circle cx="52" cy="26" r="2" fill="#30d158"/></svg>
-  <h2>Let Storage Viewer read your disk</h2>
-  <p id="gateTxt">It measures folder sizes with du and df, shows free space in the menu bar, and clears only the caches you tick.</p>
-  <button class="btn pri" id="grant">Allow access</button>
+<div id="tip" role="tooltip"></div>
+<div id="menu" role="menu" hidden></div>
+<dialog id="dlg"><div class="in"><h3 id="dh"></h3><p id="dp"></p><ul id="dlist"></ul><div class="prog" id="dprog" hidden><i></i></div><div id="dstat" class="sub num" aria-live="polite"></div></div><footer><button class="btn" id="dno">Cancel</button><button class="btn red" id="dyes"></button></footer></dialog>
+<div id="gate" hidden><div>
+  <img class="logo" id="logo" alt="">
+  <h2>See what fills your Mac</h2>
+  <p id="gateTxt">Storage Viewer measures folder sizes on this Mac and removes only what you tick. Nothing leaves your computer.</p>
+  <button class="btn go" id="grant">Allow access</button>
 </div></div>
-
-<dialog id="sheet"><section>
-  <h3 id="sheetTitle">Clean caches?</h3>
-  <p id="sheetSub"></p>
-  <ul id="sheetList"></ul>
-  <label class="opt"><input type="radio" name="mode" id="mDel" value="del" checked><span>Delete now<small>Frees the space right away. Cannot be undone.</small></span></label>
-  <label class="opt"><input type="radio" name="mode" id="mTrash" value="trash"><span>Move to Trash<small>You can put things back; space is freed when you empty the Trash.</small></span></label>
-</section><footer><span id="prog"></span><button class="btn" id="cancel">Cancel</button><button class="btn dng" id="go">Clean</button></footer></dialog>
-
 <div id="toast" role="status"></div>
-
 <script type="module">
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = b => {
-  if (!(b > 0)) return 'Zero KB';
-  for (const [n, v] of [['TB',1e12],['GB',1e9],['MB',1e6],['KB',1e3]]) if (b >= v) { const x = b / v; return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + ' ' + n; }
-  return '1 KB';
+  if (!(b >= 500)) return 'Zero KB';
+  for (const [n, v] of [['TB',1e12],['GB',1e9],['MB',1e6],['KB',1e3]]) if (b >= v * .9995 || n === 'KB') {
+    const x = b / v; return (n === 'KB' || x >= 99.95 ? x.toFixed(0) : n === 'MB' ? (x >= 10 ? x.toFixed(0) : x.toFixed(1)) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + ' ' + n;
+  }
 };
-const q = p => p.startsWith('~/') ? `"$HOME/${p.slice(2)}"` : `"${p}"`;
-const duCmd = ps => `du -skx ${ps.map(q).join(' ')} 2>&1 | awk '/^[0-9]+\t/{s+=$1;next} /not permitted/{d++} END{print s+0, d+0}'`;
+const pct = (v, t) => { const p = t ? v / t * 100 : 0; return p > 0 && p < 1 ? '<1%' : Math.round(p) + '%'; };
+const sum = (a, f = x => x.v) => a.reduce((t, x) => t + (f(x) || 0), 0);
+const base = p => p.slice(p.lastIndexOf('/') + 1);
+const ago = t => { const d = (Date.now() - t) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 45 ? Math.round(d) + ' days ago' : d < 640 ? Math.round(d / 30.4) + ' months ago' : Math.round(d / 365) + ' years ago'; };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const IC = {
+  chev:'<svg class="ic" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>',
+  dir:'<svg class="ic" viewBox="0 0 16 16"><path d="M1.5 12.5v-9h4l1.5 2h7.5v7z"/></svg>',
+  file:'<svg class="ic" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/></svg>',
+  bin:'<svg class="ic" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.2h4V4M4 4l.6 9.8h6.8L12 4"/></svg>',
+  lock:'<svg class="ic" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>',
+  term:'<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="m4.5 6 2 2-2 2M8.5 10.5h3"/></svg>',
+  log:'<svg class="ic" viewBox="0 0 16 16"><path d="M3 3h10M3 6.3h10M3 9.6h10M3 13h6"/></svg>',
+  film:'<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="m6.7 5.8 3.6 2.2-3.6 2.2z"/></svg>',
+  zip:'<svg class="ic" viewBox="0 0 16 16"><rect x="2.5" y="1.5" width="11" height="13" rx="1.5"/><path d="M8 1.5v2M8 5v1.5M8 8v1.5M7 11h2v1.5H7z"/></svg>',
+  disk:'<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M11.5 8h.5"/></svg>',
+  chip:'<svg class="ic" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5V4M9.5 1.5V4M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg>',
+};
 
-const SEG = [
-  {id:'apps',  name:'Applications',            c:'#0a84ff', paths:['/Applications']},
-  {id:'docs',  name:'Documents',               c:'#ff9f0a', paths:['~/Documents']},
-  {id:'desk',  name:'Desktop',                 c:'#e6b800', paths:['~/Desktop']},
-  {id:'dl',    name:'Downloads',               c:'#32ade6', paths:['~/Downloads']},
-  {id:'media', name:'Photos, music & movies',  c:'#ff375f', paths:['~/Pictures','~/Music','~/Movies']},
-  {id:'dev',   name:'Developer',               c:'#bf5af2', paths:['~/Library/Developer']},
-  {id:'lib',   name:'App data',                c:'#5e5ce6', paths:['~/Library'], note:'~/Library, without caches and Developer',
-   cmd:`find "$HOME/Library" -mindepth 1 -maxdepth 1 ! -name Caches ! -name Logs ! -name Developer -exec du -skx {} + 2>&1 | awk '/^[0-9]+\t/{s+=$1;next} /not permitted/{d++} END{print s+0, d+0}'`},
-  {id:'cache', name:'Caches & logs',           c:'#ff453a', paths:['~/Library/Caches','~/Library/Logs','~/.npm','~/.bun/install/cache','~/.gradle/caches']},
-  {id:'trash', name:'Trash',                   c:'#a2845e', paths:['~/.Trash']},
+/* ---------- what is measured ----------
+   src: [folder, filter]. Each folder's direct children are measured one by one,
+   so the same pass gives the category total and the first level of its map. */
+const STD = new Set(['Library','Documents','Desktop','Downloads','Pictures','Music','Movies','Applications']);
+const PKG = new Set(['.npm','.bun','.gradle']);
+const GROUPS = [['files','Your files'],['apps','Apps and tools'],['clean','Caches and Trash'],['mac','macOS']];
+const CATS = [
+  {id:'docs',  g:'files', n:'Documents',              src:[['~/Documents']]},
+  {id:'desk',  g:'files', n:'Desktop',                src:[['~/Desktop']]},
+  {id:'dl',    g:'files', n:'Downloads',              src:[['~/Downloads']]},
+  {id:'media', g:'files', n:'Photos and media',  src:[['~/Pictures'],['~/Music'],['~/Movies']]},
+  {id:'home',  g:'files', n:'Other home folders',     src:[['~', n => n[0] !== '.' && !STD.has(n)],['/Users/Shared']]},
+  {id:'app',   g:'apps',  n:'Applications',           src:[['/Applications'],['~/Applications']]},
+  {id:'lib',   g:'apps',  n:'App data',               src:[['~/Library', n => !['Caches','Logs','Developer'].includes(n)]]},
+  {id:'dev',   g:'apps',  n:'Developer tools',        src:[['~/Library/Developer'],['/Library/Developer'],['/opt'],['/usr/local']]},
+  {id:'hid',   g:'apps',  n:'Hidden tool folders',    src:[['~', n => n[0] === '.' && !PKG.has(n) && n !== '.cache' && n !== '.Trash']]},
+  {id:'cache', g:'clean', n:'Caches and logs',        src:[['~/Library/Caches'],['~/.cache'],['~', n => PKG.has(n)],['~/Library', n => n === 'Logs']]},
+  {id:'trash', g:'clean', n:'Trash',                  src:[['~/.Trash']]},
+  {id:'os',    g:'mac',   n:'macOS'},
+  {id:'swap',  g:'mac',   n:'Swap memory'},
+  /* TMP/X holds copy-on-write clones of running browsers: du counts them, the disk does not. */
+  {id:'sys',   g:'mac',   n:'System files',    src:[['/Library', n => n !== 'Developer'],['/private/var', n => n !== 'folders'],['/private/tmp'],['TMP', n => n !== 'X']]},
+  {id:'lock',  g:'mac',   n:'Not readable'},
 ];
-const CLEAN = [
-  {id:'logs',   name:'Logs',               path:'~/Library/Logs',                          note:'App and crash logs'},
-  {id:'dd',     name:'Xcode DerivedData',  path:'~/Library/Developer/Xcode/DerivedData',   note:'Build output, rebuilt by Xcode'},
-  {id:'sim',    name:'Simulator caches',   path:'~/Library/Developer/CoreSimulator/Caches',note:'iOS Simulator dyld caches'},
-  {id:'npm',    name:'npm cache',          path:'~/.npm/_cacache',                         note:'Downloaded packages'},
-  {id:'bun',    name:'Bun cache',          path:'~/.bun/install/cache',                    note:'Downloaded packages'},
-  {id:'gradle', name:'Gradle caches',      path:'~/.gradle/caches',                        note:'Android and Java builds'},
-  {id:'trash',  name:'Trash',              path:'~/.Trash',                                note:'Emptied for good', perm:true},
-];
-const SAMPLE = {total:994.66e9, free:212.4e9, seg:{apps:58.2e9,docs:96.4e9,desk:12.8e9,dl:41.3e9,media:118.6e9,dev:74.9e9,lib:131.2e9,cache:23.7e9,trash:6.1e9},
-  appc:[['Google',6.42e9],['com.spotify.client',3.1e9],['Homebrew',2.62e9],['pip',1.48e9],['com.apple.Safari',1.2e9],['Yarn',980e6],['com.microsoft.VSCode.ShipIt',640e6],['org.swift.swiftpm',410e6],['com.tinyspeck.slackmacgap',312e6],['ms-playwright',288e6],['com.apple.akd',48e6]],
-  clean:{logs:1.9e9,dd:14.6e9,sim:3.4e9,npm:2.2e9,bun:0,gradle:0,trash:6.1e9}};
+const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+GROUPS.forEach(([g]) => CATS.filter(c => c.g === g).forEach((c, i) => { c.i = i; c.c = c.id === 'lock' ? 'var(--lock)' : `color-mix(in oklab, var(--${g}) ${[100,82,67,54,43][i]}%, #fff)`; }));
+const ORDER = ['app','dl','desk','media','trash','sys','dev','cache','home','hid','docs','lib'];
 
-const S = {total:0, free:0, seg:{}, scanning:new Set(), denied:new Set(), hist:[], appc:[], clean:{}, sel:new Set(), selInit:false, cscan:false, native:false, home:'', trayOk:false, warned:false, last:0, open:false};
+const S = {
+  native:false, home:'~', tmp:'', vol:'', disk:{total:0, free:0, data:0, vm:0, vols:[]}, purge:0, smart:'',
+  hist:[], io:[], ioLast:null, last:0, t:0, past:[],
+  cat:Object.fromEntries(CATS.map(c => [c.id, {v:undefined, kids:[], lock:[]}])), busy:new Set(),
+  tab:'map', view:'map', trail:[], kids:new Map(), icons:new Map(), running:new Set(), names:new Map(),
+  sel:new Set(), selInit:false, extra:new Map(), open:false, files:null, fkind:'All', fsort:'size', trayOk:false, warned:false,
+};
 let D = null;
+const abs = p => p === 'TMP' ? S.tmp : p === '~' ? S.home : p.startsWith('~/') ? S.home + p.slice(1) : p;
+const nice = p => S.home !== '~' && p.startsWith(S.home) ? '~' + p.slice(S.home.length) : p;
+const valueOf = id => {
+  const d = S.disk;
+  if (id === 'os') return Math.max(0, d.total - d.free - d.data - d.vm);
+  if (id === 'swap') return d.vm;
+  if (id === 'lock') return S.busy.size || !S.t ? undefined : Math.max(0, d.data - sum(CATS.filter(c => c.src), c => S.cat[c.id].v));
+  return S.cat[id].v;
+};
 
-/* ---------- rendering ---------- */
-const systemSize = () => Math.max(0, S.total - S.free - SEG.reduce((a, s) => a + (S.seg[s.id] || 0), 0));
+/* ---------- overview ---------- */
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+function spark(svg, pts, color, floor) {
+  const w = 78, h = 30; svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  if (pts.length < 2) { svg.innerHTML = ''; return; }
+  let lo = floor ?? Math.min(...pts), hi = Math.max(...pts); const pad = floor === undefined ? 5e7 : 2e6;
+  if (hi - lo < pad) { hi = floor === undefined ? (hi + lo) / 2 + pad / 2 : lo + pad; if (floor === undefined) lo = hi - pad; }
+  const xy = pts.map((p, i) => [(i / (pts.length - 1) * (w - 4)).toFixed(1), (h - 3 - (p - lo) / (hi - lo) * (h - 6)).toFixed(1)]);
+  const line = xy.map(p => p.join()).join(' '), end = xy[xy.length - 1];
+  svg.innerHTML = `<polygon points="0,${h} ${line} ${w - 4},${h}" fill="${color}" opacity=".16"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${end[0]}" cy="${end[1]}" r="3" fill="${color}"/>`;
+}
+function buildBar() {
+  $('bar').innerHTML = GROUPS.map(([g]) => `<div class="g" data-g="${g}">${CATS.filter(c => c.g === g).map(c => `<button data-c="${c.id}" style="background-color:${c.c}" class="${c.id === 'lock' ? 'hatch' : ''}"></button>`).join('')}</div>`).join('') + '<div class="g" data-g="free"><button data-c="free" style="background:var(--fill)"></button></div>';
+}
 function renderTop() {
-  const used = S.total - S.free;
-  $('free').textContent = S.total ? fmt(S.free) : '—';
-  $('cap').textContent = S.total ? `${fmt(used)} used of ${fmt(S.total)} · ${Math.round(used / S.total * 100)}% full` : 'Reading disk…';
-  if (!S.total) return;
-  const busy = S.scanning.size > 0;
-  const parts = [...SEG.filter(s => S.seg[s.id] > 0).map(s => ({n:s.name, c:s.c, v:S.seg[s.id]})),
-                 {n: busy ? 'Calculating…' : 'System & other', c:'var(--sys)', v:systemSize(), st:busy}];
-  $('bar').innerHTML = parts.map(p => { const w = p.v / S.total * 100; return `<i class="${p.st ? 'st' : ''}" style="width:${w}%;background:${p.c}" title="${esc(p.n)} · ${fmt(p.v)}">${w * $('bar').clientWidth / 100 > 64 ? esc(p.n.split(/[ ,&]/)[0]) : ''}</i>`; }).join('');
-  drawSpark();
+  const d = S.disk; if (!d.total) return;
+  const [n, u] = fmt(d.free).split(' ');
+  if ($('free').dataset.v !== n + u) { $('free').dataset.v = n + u; $('free').innerHTML = `${n}<small>${u} free</small>`; }
+  const full = Math.round((d.total - d.free) / d.total * 100);
+  $('cap').innerHTML = `of ${fmt(d.total)}, ${full >= 95 ? `<b>${full}% full</b>` : full + '% full'}`;
+  const W = $('bar').clientWidth, meas = S.busy.size && S.cat.lib.v === undefined || !S.t;
+  const vals = Object.fromEntries(CATS.map(c => [c.id, valueOf(c.id) || 0]));
+  if (meas || S.busy.size) vals.lock = Math.max(0, d.data - sum(CATS.filter(c => c.src), c => vals[c.id]));
+  vals.free = d.free;
+  const tot = Math.max(d.total, Object.values(vals).reduce((a, b) => a + b, 0));
+  for (const g of $('bar').children) {
+    const bs = [...g.children], gv = bs.reduce((a, b) => a + vals[b.dataset.c], 0);
+    g.style.flex = `${gv / tot * 100} 1 0`; g.hidden = gv <= 0;
+    for (const b of bs) {
+      const v = vals[b.dataset.c], w = v / tot * W, name = b.dataset.c === 'free' ? 'Free' : b.dataset.c === 'lock' && S.busy.size ? 'Still measuring' : CAT[b.dataset.c].n;
+      b.style.flex = `${v / tot * 100} 1 0`; b.hidden = v <= 0;
+      const lab = w > 62 ? fmt(v) : ''; setText(b, lab); b.style.paddingLeft = lab ? '7px' : 0;
+      if (b.dataset.c === 'free') b.style.color = 'var(--sub)';
+      b.setAttribute('aria-label', `${name}, ${fmt(v)}, ${pct(v, d.total)}`); b._n = {n:name, v, of:d.total, ofn:'of the disk'};
+    }
+  }
+  setText($('v-purge'), S.purge === undefined ? '…' : S.purge > 1e6 ? fmt(S.purge) : 'None'); setText($('v-smart'), S.smart || '–');
+  const pts = S.hist, now = pts[pts.length - 1];
+  if (now) { const dlt = now.f - pts[0].f; setText($('v-delta'), Math.abs(dlt) < 5e6 ? 'Steady' : (dlt > 0 ? '+' : '−') + fmt(Math.abs(dlt))); spark($('s-free'), pts.filter((_, i) => i % Math.ceil(pts.length / 60) === 0 || i === pts.length - 1).map(p => p.f), 'var(--files)'); }
+  if (S.io.length) { const r = S.io[S.io.length - 1]; setText($('v-io'), r < 1e5 ? 'Idle' : fmt(r) + '/s'); spark($('s-io'), S.io.slice(-45), 'var(--apps)', 0); }
 }
-function renderSegs() {
-  const busy = S.scanning.size > 0;
-  const rows = [...SEG.map(s => ({...s, v:S.seg[s.id], wait:S.scanning.has(s.id) && !(S.seg[s.id] >= 0), na:S.denied.has(s.id)})),
-    {id:'sys', name:'System & other', c:'var(--sys)', v:busy ? undefined : systemSize(), wait:busy, note:'macOS, other users, snapshots, everything not listed'},
-    {id:'free', name:'Available', c:'var(--track)', v:S.free, note:'Free space on this disk'}];
-  const max = Math.max(...rows.map(r => r.v || 0), 1);
-  rows.sort((a, b) => (b.v || 0) - (a.v || 0));
-  $('segList').innerHTML = rows.map(r => `<li><span class="dot" style="background:${r.c}"></span><div><b>${esc(r.name)}</b><small>${esc(r.na ? 'No access · allow in System Settings › Privacy & Security' : r.note || r.paths.join(', '))}</small></div><span class="mb"><span style="width:${(r.v || 0) / max * 100}%;background:${r.c}"></span></span><span class="sz ${r.wait ? 'wait' : ''}">${r.wait ? 'Measuring…' : r.na ? 'No access' : fmt(r.v)}</span>${r.paths ? `<button class="go" data-p="${esc(r.paths[0])}" aria-label="Show ${esc(r.name)} in Finder" title="Show in Finder">›</button>` : '<span></span>'}</li>`).join('');
-  $('segNote').textContent = busy ? `Measuring ${S.scanning.size} of ${SEG.length}…` : (S.native ? 'Measured with du' : 'Sample');
+function buildSide() {
+  $('side').innerHTML = GROUPS.map(([g, n]) => `<h2><span>${n}</span><span class="num" data-gt="${g}"></span></h2>` + CATS.filter(c => c.g === g).map(c => `<button class="row" data-c="${c.id}"><span class="sw ${c.id === 'lock' ? 'hatch' : ''}" style="background-color:${c.c}"></span><span class="ell">${c.n}</span><em></em><span class="num"></span></button>`).join('')).join('') + '<p id="since"></p>';
 }
-const appKey = n => 'app:' + n;
-const TOP = 14;
-function cleanItems() {
-  const items = [];
-  const top = S.appc.slice(0, TOP), rest = S.appc.slice(TOP);
-  top.forEach(a => items.push({key:appKey(a.name), name:a.name, size:a.size, paths:['~/Library/Caches/' + a.name], self:true}));
-  if (rest.length) items.push({key:'app:*rest', name:`${rest.length} smaller app caches`, size:rest.reduce((t, a) => t + a.size, 0), paths:rest.map(a => '~/Library/Caches/' + a.name), self:true});
-  CLEAN.filter(c => S.clean[c.id] > 0).forEach(c => items.push({key:c.id, name:c.name, size:S.clean[c.id], paths:[c.path], self:false, perm:c.perm}));
-  return items;
+function renderSide() {
+  const past = [...S.past].reverse().find(p => S.t - p.t > 432e5) || null, cur = S.trail[0]?.id;
+  for (const r of $('side').querySelectorAll('.row')) {
+    const id = r.dataset.c, v = valueOf(id), st = S.cat[id], [, , em, num] = r.children;
+    setText(num, v === undefined ? '…' : v === 0 && st.lock.length ? 'Locked' : fmt(v)); num.classList.toggle('sub', v === undefined || !v);
+    const dl = past && v !== undefined && past.s[id] !== undefined && !S.busy.has(id) ? v - past.s[id] : 0;
+    const lk = st.lock.length > 0 && v > 0;
+    if (lk !== em.classList.contains('lk')) { em.classList.toggle('lk', lk); em.innerHTML = lk ? IC.lock : ''; em.title = lk ? 'macOS keeps some folders in here private, so the real size is larger' : ''; }
+    if (!lk) setText(em, Math.abs(dl) > 1e8 ? (dl > 0 ? '+' : '−') + fmt(Math.abs(dl)) : '');
+    r.setAttribute('aria-current', cur === id);
+  }
+  setText($('since'), past ? `+ and − show the change since ${new Date(past.t).toLocaleDateString(undefined, {month:'short', day:'numeric'})}.` : '');
+  for (const [g] of GROUPS) { const v = sum(CATS.filter(c => c.g === g), c => valueOf(c.id)); setText($('side').querySelector(`[data-gt=${g}]`), v ? fmt(v) : ''); }
+  $('bar').classList.toggle('dim', S.tab === 'map' && !!cur);
+  for (const b of $('bar').querySelectorAll('button')) b.classList.toggle('on', b.dataset.c === cur);
 }
-const selected = () => cleanItems().filter(i => S.sel.has(i.key));
-const cleanTotal = () => cleanItems().reduce((t, i) => t + i.size, 0);
-function renderClean() {
-  const items = cleanItems();
-  const apps = items.filter(i => i.key.startsWith('app:'));
-  const appSel = apps.filter(i => S.sel.has(i.key)).length;
-  const appTotal = apps.reduce((t, i) => t + i.size, 0);
-  const row = (i, sub) => `<li><label><input type="checkbox" id="c-${esc(i.key)}" data-k="${esc(i.key)}" ${S.sel.has(i.key) ? 'checked' : ''}><span><span class="n">${esc(i.name)}</span>${sub ? '' : `<small>${esc(CLEAN.find(c => c.id === i.key)?.note || '')}</small>`}</span><span class="sz">${fmt(i.size)}</span>${sub ? '' : '<span></span>'}</label></li>`;
-  let html = '';
-  if (apps.length) html += `<li><div class="row"><input type="checkbox" id="c-apps" data-k="*apps" ${appSel === apps.length ? 'checked' : ''}><label for="c-apps" style="padding:0;display:block"><span class="n">App caches</span><small>~/Library/Caches · ${S.appc.length} folders</small></label><span class="sz">${fmt(appTotal)}</span><button class="tog" id="tog" aria-expanded="${S.open}" aria-label="Show app caches">›</button></div><ul class="sub ${S.open ? 'open' : ''}">${apps.map(i => row(i, true)).join('')}</ul></li>`;
-  html += items.filter(i => !i.key.startsWith('app:')).map(i => row(i, false)).join('');
-  $('clList').innerHTML = html || `<li class="empty">${S.cscan ? 'Looking for caches…' : 'Nothing to clean. Nice and tidy.'}</li>`;
-  const ca = $('c-apps'); if (ca) ca.indeterminate = appSel > 0 && appSel < apps.length;
-  const t = selected().reduce((a, i) => a + i.size, 0);
-  $('selTotal').textContent = fmt(t);
-  $('cleanBtn').disabled = !t || !S.native;
-  $('clNote').textContent = S.cscan ? 'Scanning…' : `${fmt(cleanTotal())} found`;
-  updateTray();
+function renderLive() {
+  const old = Date.now() - S.last > 15000;
+  $('live').className = !S.native || old ? 'off' : S.busy.size ? 'busy' : '';
+  const age = Math.round((Date.now() - S.t) / 6e4);
+  setText($('liveTxt'), !S.native ? 'Sample' : old ? 'Waiting for disk' : S.busy.size ? `Measuring ${S.total0 - S.busy.size + 1} of ${S.total0}` : age < 2 ? 'Live' : `Live, folders ${age < 60 ? age + ' min' : Math.round(age / 60) + ' h'} old`);
+  $('rescan').classList.toggle('spin', S.busy.size > 0);
 }
-function drawSpark() {
-  const svg = $('spark'), w = svg.clientWidth || 300, h = 34, pts = S.hist;
-  if (pts.length < 2) { svg.innerHTML = `<line x1="0" x2="${w}" y1="${h / 2}" y2="${h / 2}" stroke="var(--line)" stroke-width="2"/>`; return; }
-  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1, fs = pts.map(p => p.f);
-  let lo = Math.min(...fs), hi = Math.max(...fs); if (hi - lo < 50e6) { const m = (hi + lo) / 2; lo = m - 25e6; hi = m + 25e6; }
-  const xy = pts.map(p => `${((p.t - t0) / Math.max(1, t1 - t0) * w).toFixed(1)},${(h - 3 - (p.f - lo) / (hi - lo) * (h - 6)).toFixed(1)}`);
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.innerHTML = `<polyline points="0,${h} ${xy.join(' ')} ${w},${h}" fill="color-mix(in srgb,var(--accent) 14%,transparent)" stroke="none"/><polyline points="${xy.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
-  const now = pts[pts.length - 1], ref = pts.find(p => p.t >= now.t - 60000) || pts[0], d = now.f - ref.f;
-  $('delta').textContent = Math.abs(d) < 5e6 ? 'Steady' : d > 0 ? `▲ ${fmt(d)} freed in the last minute` : `▼ ${fmt(-d)} used in the last minute`;
-}
-const ro = new ResizeObserver(() => renderTop()); ro.observe(document.body);
-function render() { renderTop(); renderSegs(); renderClean(); }
-let toastT;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 5000); }
 
-/* ---------- live data (desktop app) ---------- */
-const run = async cmd => (await D.childProcess.exec(cmd, {timeout:600000})).stdout;
+/* ---------- map ---------- */
+const HI = g => `var(--${g}-hi)`, LO = g => `var(--${g}-lo)`;
+document.documentElement.style.cssText = [['files','#a9b9f5','#4a62c4','#e3e9fd','#2b3563'],['apps','#f8b89c','#b3522a','#fde8de','#573122'],['clean','#8fd8c8','#0d7f66','#daf3ed','#12473c'],['mac','#cbcbd3','#585862','#ebebee','#34343b']]
+  .map(([g, a, b, c, d]) => `--${g}-hi:light-dark(${a},${b});--${g}-lo:light-dark(${c},${d})`).join(';');
+function squarify(items, X, Y, W, H) {
+  const out = [], tot = sum(items); if (!tot || W <= 0 || H <= 0) return out;
+  const k = W * H / tot; let i = 0, x = X, y = Y, w = W, h = H;
+  while (i < items.length) {
+    const side = Math.min(w, h), row = []; let s = 0, worst = Infinity;
+    for (let j = i; j < items.length; j++) {
+      const a = Math.max(items[j].v * k, 1e-6), ns = s + a, big = Math.max(items[i].v * k, 1e-6);
+      const r = Math.max(side * side * big / (ns * ns), ns * ns / (side * side * a));
+      if (r > worst) break; worst = r; s = ns; row.push(items[j]);
+    }
+    const th = s / side; let o = 0;
+    for (const it of row) { const l = it.v * k / th; out.push(w >= h ? [it, x, y + o, th, l] : [it, x + o, y, l, th]); o += l; }
+    if (w >= h) { x += th; w -= th; } else { y += th; h -= th; }
+    i += row.length;
+  }
+  return out;
+}
+const here = () => S.trail[S.trail.length - 1] || null;
+function current() {
+  const t = here();
+  if (!t) return {kids:null, v:S.disk.total, g:null};
+  if (t.id) { const v = valueOf(t.id); return {kids: t.id === 'os' ? S.disk.vols : t.id === 'swap' ? [] : S.cat[t.id].kids, v, g:CAT[t.id].g, busy:S.busy.has(t.id), lock:S.cat[t.id].lock}; }
+  const e = S.kids.get(t.p) || {list:[], lock:[]};
+  return {kids:e.list, v:t.v, g:CAT[S.trail[0].id].g, busy:e.busy, lock:e.lock};
+}
+const sorted = a => a.filter(x => x.v > 0).sort((x, y) => y.v - x.v);
+function cap(list, max) {
+  const a = sorted(list), tot = sum(a); let n = a.findIndex((x, i) => i >= max || x.v < tot * .0012); if (n < 0) return a;
+  const rest = a.slice(n); return rest.length > 1 ? [...a.slice(0, n), {n:`${rest.length} smaller items`, v:sum(rest), rest:true, p:'*rest'}] : a;
+}
+let cells = new Map(), mapKey = '';
+function drawMap() {
+  const box = $('map'), W = box.clientWidth, H = box.clientHeight; if (!W || !H || S.tab !== 'map' || S.view !== 'map') return;
+  const cur = current(), key = S.trail.map(t => t.id || t.p).join('|') || 'root';
+  if (key !== mapKey) { box.innerHTML = ''; cells = new Map(); mapKey = key; }
+  let rects = [], G = 2;
+  if (!cur.kids) {
+    const gs = GROUPS.map(([g, n]) => ({g, n, items:sorted(CATS.filter(c => c.g === g).map(c => ({n:c.n, v:valueOf(c.id) || 0, cat:c.id, p:'cat:' + c.id, k:c.i / 5})))}));
+    gs.forEach(x => x.v = sum(x.items)); const free = {n:'Free', v:S.disk.free, p:'free', free:true};
+    const top = sorted([...gs.filter(x => x.v), {v:free.v, items:[free], g:'free'}]);
+    for (const [it, x, y, w, h] of squarify(top, 0, 0, W + 4, H + 4)) rects.push(...squarify(it.items, x, y, w - 4, h - 4).map(r => [...r, it.g]));
+  } else rects = squarify(cap(cur.kids, 60), 0, 0, W + G, H + G).map(r => [...r, cur.g]);
+  const msg = cur.kids && !rects.length;
+  if (msg) { box.innerHTML = emptyMsg(cur); cells = new Map(); mapKey = ''; return; }
+  const seen = new Set(), n = rects.length;
+  rects.forEach(([it, x, y, w, h, g], i) => {
+    const id = it.p || it.n; seen.add(id); let el = cells.get(id);
+    if (!el) { el = document.createElement('button'); el.innerHTML = '<b></b><span class="num"></span>'; box.appendChild(el); cells.set(id, el); }
+    w = Math.max(0, w - G); h = Math.max(0, h - G);
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
+    const k = it.rest ? 1 : it.k ?? (n > 1 ? Math.min(1, i / Math.min(n - 1, 14)) : 0);
+    if (!it.free) el.style.backgroundColor = `color-mix(in oklab, ${LO(g)} ${Math.round(k * 100)}%, ${HI(g)})`;
+    el.className = 'cell' + (it.free ? ' free' : '') + (it.cat === 'lock' ? ' hatch' : '') + (w < 46 || h < 26 ? ' none' : h < 42 ? ' one' : w > 150 && h > 84 ? ' big' : '') + (h >= 62 && !(w > 150 && h > 84) ? ' wrap' : '') + (w < 72 ? ' slim' : '');
+    setText(el.children[0], it.n); setText(el.children[1], fmt(it.v)); el.setAttribute('aria-label', `${it.n}, ${fmt(it.v)}`);
+    el._n = {...it, of:cur.v, ofn:cur.kids ? 'of this folder' : 'of the disk'};
+    const ic = S.icons.get(it.p); if (ic && !el.querySelector('img')) { const im = new Image(); im.alt = ''; im.src = ic; el.appendChild(im); }
+  });
+  for (const [id, el] of cells) if (!seen.has(id)) { el.remove(); cells.delete(id); }
+}
+function emptyMsg(cur) {
+  const id = here()?.id;
+  if (id === 'lock' || (!cur.busy && cur.lock?.length)) {
+    const locked = id === 'lock' ? CATS.flatMap(c => S.cat[c.id].lock) : cur.lock, show = locked.filter(p => p.startsWith(S.home)).slice(0, 12);
+    return `<div class="msg"><h3>macOS keeps this part private</h3><p>${id === 'lock' ? `${fmt(valueOf('lock') || 0)} is in use but can’t be measured: folders macOS protects (such as Documents, Photos, Mail and the Trash), system databases and disk snapshots.` : 'This folder can’t be read yet.'} To measure more of it, turn on Full Disk Access for Storage Viewer, then measure again.</p>${show.length ? `<ul>${show.map(p => `<li class="ell">${esc(nice(p))}</li>`).join('')}</ul>` : ''}<button class="btn" data-act="privacy">Open Privacy settings</button></div>`;
+  }
+  if (id === 'swap') return `<div class="msg"><h3>${fmt(S.disk.vm)} of swap memory</h3><p>macOS moves memory here when apps need more than your Mac has. It shrinks when you quit heavy apps or restart.</p></div>`;
+  return `<div class="msg">${cur.busy || S.busy.size && id ? '<h3>Measuring…</h3>The biggest folders appear as they are counted.' : '<h3>Nothing here</h3>This folder is empty.'}</div>`;
+}
+function drawList() {
+  if (S.tab !== 'map' || S.view !== 'list') return;
+  const cur = current(), g = cur.g;
+  const items = cur.kids ? sorted(cur.kids).slice(0, 300) : sorted(CATS.map(c => ({n:c.n, v:valueOf(c.id) || 0, cat:c.id, p:'cat:' + c.id})));
+  $('mlist').innerHTML = items.length ? items.map((it, i) => `<button class="li" data-i="${i}"><span class="sub">${it.cat ? `<span class="sw" style="display:block;margin:auto;background:${CAT[it.cat].c}"></span>` : S.icons.has(it.p) ? `<img src="${S.icons.get(it.p)}" width="18" height="18" alt="">` : it.dir ? IC.dir : IC.file}</span><span class="ell">${esc(it.n)}</span><span class="mb"><i style="width:${it.v / items[0].v * 100}%;background:${it.cat ? CAT[it.cat].c : `var(--${g})`}"></i></span><span class="num sub pc">${pct(it.v, cur.v)}</span><span class="num">${fmt(it.v)}</span></button>`).join('') : `<div style="display:flex;height:100%">${emptyMsg(cur)}</div>`;
+  [...$('mlist').querySelectorAll('.li')].forEach((el, i) => el._n = {...items[i], of:cur.v, ofn:cur.kids ? 'of this folder' : 'of the disk'});
+}
+function renderMap() {
+  const cur = current(), t = here();
+  $('crumb').innerHTML = [`<button data-up="0">All storage</button>`, ...S.trail.map((x, i) => `<button data-up="${i + 1}">${esc(x.n)}</button>`)].join(IC.chev);
+  setText($('msum'), cur.busy ? 'Measuring…' : cur.v ? fmt(cur.v) + (cur.lock?.length && cur.kids?.length ? ', some folders private' : '') : ''); $('reveal').hidden = !(t && (t.p || CAT[t.id]?.src));
+  $('map').hidden = S.view !== 'map'; $('mlist').hidden = S.view !== 'list';
+  $('v-map').setAttribute('aria-pressed', S.view === 'map'); $('v-list').setAttribute('aria-pressed', S.view === 'list');
+  drawMap(); drawList();
+}
+function goto(trail) { stopDrill?.(); S.trail = trail; tip(); renderMap(); renderSide(); const t = here(); if (t?.p) drill(t); if (t?.id === 'app') loadIcons(); }
+function openNode(n, x, y) {
+  if (n.cat) return goto([{id:n.cat, n:CAT[n.cat].n}]);
+  if (n.rest) { S.view = 'list'; return renderMap(); }
+  if (n.free) return;
+  if (n.dir && !/\.(app|photoslibrary|musiclibrary|tvlibrary)$/i.test(n.n)) return goto([...S.trail, {p:n.p, n:n.n, v:n.v}]);
+  showMenu(n, x, y);
+}
+let stopDrill = null;
+async function drill(t) {
+  const have = S.kids.get(t.p); if (have && !have.busy && Date.now() - have.t < 6e5 || !S.native) return;
+  const e = {list:[], lock:[], busy:true, t:Date.now()}; S.kids.set(t.p, e); let stopped = false;
+  const draw = () => { if (here()?.p === t.p) renderMap(); }; draw();
+  try {
+    const kids = await children(t.p, null, e.lock); if (stopped) return;
+    const m = measure(kids, {par:4, on:n => { e.list.push(n); later(draw); }, lock:e.lock});
+    stopDrill = () => { stopped = true; m.stop(); S.kids.delete(t.p); stopDrill = null; };
+    await m.done;
+  } catch {}
+  if (stopped) return; e.busy = false; stopDrill = null; draw();
+}
+const pend = new Map();
+function later(f, ms = 220) { if (!pend.has(f)) pend.set(f, setTimeout(() => { pend.delete(f); f(); }, ms)); }
+
+/* ---------- tooltip + item menu ---------- */
+let tipEl = null;
+function tip(n, x, y) {
+  const el = $('tip'); if (!n) { el.classList.remove('on'); tipEl = null; return; }
+  el.innerHTML = `<b>${esc(n.n)}</b><span>${fmt(n.v)}${n.of ? `, ${pct(n.v, n.of)} ${n.ofn}` : ''}${n.p && n.p[0] === '/' || n.p?.startsWith('~') ? `<br>${esc(nice(n.p))}` : ''}</span>`;
+  el.classList.add('on'); const r = el.getBoundingClientRect();
+  el.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x + 14)) + 'px'; el.style.top = (y + 20 + r.height > innerHeight ? y - r.height - 10 : y + 18) + 'px';
+}
+document.addEventListener('pointermove', e => { const el = e.target.closest?.('.cell,.li,#bar button'); if (el?._n && $('menu').hidden) { tip(el._n, e.clientX, e.clientY); tipEl = el; } else if (tipEl) tip(); });
+document.addEventListener('pointerleave', () => tip());
+const canTrash = p => { const r = nice(p); return /^~\/(Documents|Desktop|Downloads|Movies|Music|Pictures)\/[^/]/.test(r) && !/\.photoslibrary/.test(r) || /^~\/(Library\/Caches|\.cache|Library\/Developer\/Xcode\/DerivedData)\/[^/]/.test(r); };
+let menuNode = null, menuBack = null;
+function showMenu(n, x, y) {
+  if (!n?.p || !/^[/~]/.test(n.p)) return; tip(); menuNode = n; menuBack = document.activeElement;
+  $('menu').innerHTML = `<p><b>${esc(n.n)}</b>${fmt(n.v)}<br>${esc(nice(n.p))}</p>` + [['open', n.dir ? 'Open in Finder' : 'Quick Look'],['show','Show in Finder'],['copy','Copy path'], canTrash(n.p) && ['trash','Move to Trash…']].filter(Boolean).map(([a, l]) => `<button role="menuitem" data-m="${a}">${l}</button>`).join('');
+  const m = $('menu'); m.hidden = false; const r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x)) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y)) + 'px'; m.querySelector('button').focus({preventScroll:true});
+}
+const hideMenu = () => { if (!$('menu').hidden) { $('menu').hidden = true; menuBack?.focus?.({preventScroll:true}); } };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu')) hideMenu(); });
+document.addEventListener('contextmenu', e => { const el = e.target.closest('.cell,.li,.fi,.ci'); if (el?._n?.p) { e.preventDefault(); showMenu(el._n, e.clientX, e.clientY); } });
+const needApp = () => { if (S.native) return false; toast('This is sample data. Install the app to use it on your own disk.'); return true; };
+const say = p => p.catch(e => toast('That didn’t work: ' + (e.message || e)));
+$('menu').addEventListener('click', e => {
+  const a = e.target.dataset.m; if (!a) return; const n = menuNode, p = abs(n.p); hideMenu();
+  if (a === 'copy') return navigator.clipboard.writeText(p).then(() => toast('Path copied'), () => toast(p));
+  if (needApp()) return;
+  if (a === 'show') say(D.shell.showItemInFolder(p));
+  if (a === 'open') n.dir ? say(D.shell.openPath(p).catch(() => D.shell.showItemInFolder(p))) : D.childProcess.spawn('/usr/bin/qlmanage', ['-p', p]).on('error', () => toast('Can’t preview this file'));
+  if (a === 'trash') trashNode(n);
+});
+$('menu').addEventListener('keydown', e => { const b = [...$('menu').querySelectorAll('button')], i = b.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); } });
+document.addEventListener('keydown', e => {
+  if ($('dlg').open) return;
+  if (e.key === 'Escape' && !$('menu').hidden) return hideMenu();
+  if ((e.key === 'Escape' || e.key === 'Backspace') && S.tab === 'map' && S.trail.length) { e.preventDefault(); goto(S.trail.slice(0, -1)); }
+});
+let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4200); }
+
+/* ---------- measuring ---------- */
+async function run(cmd, opt) { return (await D.childProcess.exec(cmd, {timeout:120000, ...opt})).stdout; }
+async function children(dir, keep, lock) {
+  const d = abs(dir); if (!d) return [];
+  try { return (await D.fs.readdir(d)).filter(e => (!keep || keep(e.name)) && !e.name.includes('\n')).map(e => ({p:(d === '/' ? '' : d) + '/' + e.name, n:e.name, dir:e.isDirectory})); }
+  catch (e) { if (/EPERM|EACCES/.test(e.message)) lock?.push(d); return []; }
+}
+/* One du per item, a few at a time, so sizes stream in as each item finishes. */
+function measure(items, {par = 3, on, lock}) {
+  if (!items.length) return {done:Promise.resolve(), stop() {}};
+  const by = new Map(items.map(i => [i.p, i])); let cp, buf = '', err = '';
+  const done = new Promise((res, rej) => {
+    cp = D.childProcess.spawn('/bin/sh', ['-c', `tr '\\n' '\\0' | xargs -0 -n${items.length > 500 ? 8 : 1} -P${par} du -skx`]);
+    const eat = l => { const m = l.match(/^(\d+)\t(.*)$/), it = m && by.get(m[2]); if (it) { by.delete(m[2]); on({...it, v:+m[1] * 1024}); } };
+    cp.stdout.on('data', c => { const a = (buf + c).split('\n'); buf = a.pop(); a.forEach(eat); });
+    cp.stderr.on('data', c => { const a = (err + c).split('\n'); err = a.pop(); for (const l of a) { const m = l.match(/^du: (.*): (Operation not permitted|Permission denied)/); if (m && lock.length < 80) lock.push(m[1]); } });
+    cp.on('close', () => { eat(buf); res(); }); cp.on('error', rej);
+  });
+  (async () => { try { const s = items.map(i => i.p).join('\n') + '\n'; for (let i = 0; i < s.length; i += 6e4) await cp.stdin.write(s.slice(i, i + 6e4)); await cp.stdin.end(); } catch {} })();
+  return {done, stop() { cp.kill().catch(() => {}); }};
+}
 let active = 0; const waiting = [];
 const lim = f => new Promise((res, rej) => { const go = () => { active++; f().then(res, rej).finally(() => { active--; waiting.shift()?.(); }); }; active < 3 ? go() : waiting.push(go); });
+const tidy = p => ({'/private/var/vm':'Sleep image', '/private/var/db':'System databases', '/private/tmp':'Temporary files'}[p]);
+async function scanCat(id) {
+  const c = CAT[id], st = S.cat[id], fresh = st.v === undefined, kids = [], lock = [];
+  const draw = drawScan;
+  try {
+    const items = (await Promise.all(c.src.map(([d, f]) => children(d, f, lock)))).flat();
+    items.forEach(i => { if (tidy(i.p)) i.n = tidy(i.p); if (S.tmp && i.p.startsWith(S.tmp)) i.n = {T:'Temporary files (yours)', C:'Temporary app caches', 0:'Temporary app settings'}[i.n] || i.n; });
+    if (fresh) Object.assign(st, {kids, lock});
+    await measure(items, {par:3, lock, on:n => { kids.push(n); if (fresh) { st.v = (st.v || 0) + n.v; later(draw); } }}).done;
+  } catch {}
+  Object.assign(st, {kids, lock, v:sum(kids)}); S.busy.delete(id); drawScan();
+}
+function drawScan() { renderTop(); renderSide(); renderLive(); if (!here() || here().id) renderMap(); }
+async function scan(ids = ORDER) {
+  ids = ids.filter(i => !S.busy.has(i)); if (!ids.length) return;
+  if (!S.busy.size) S.total0 = 0; S.total0 += ids.length; ids.forEach(i => S.busy.add(i)); drawScan();
+  const all = ids.length === ORDER.length;
+  await Promise.all(ids.map(i => lim(() => scanCat(i))));
+  if (all) { S.t = Date.now(); const s = Object.fromEntries(CATS.map(c => [c.id, valueOf(c.id) || 0])); if (!S.past.length || S.t - S.past[S.past.length - 1].t > 216e5) S.past.push({t:S.t, s}); S.past = S.past.slice(-40); }
+  save(); drawScan(); await scanExtra();
+}
+function save() {
+  try { localStorage.setItem('storage-viewer-2', JSON.stringify({t:S.t, past:S.past, cat:Object.fromEntries(CATS.filter(c => c.src).map(c => [c.id, {v:S.cat[c.id].v, lock:S.cat[c.id].lock.slice(0, 20), kids:sorted(S.cat[c.id].kids).slice(0, 250)}]))})); } catch {}
+}
+function load() { try { const j = JSON.parse(localStorage.getItem('storage-viewer-2')); if (j?.t) { S.t = j.t; S.past = j.past || []; for (const k in j.cat) if (S.cat[k] && j.cat[k].v !== undefined) S.cat[k] = j.cat[k]; } } catch {} }
 
+let polling = false, tickN = 0;
 async function poll() {
+  if (polling || document.hidden && tickN++ % 5) return; polling = true;
   try {
-    const out = await run(`df -k /System/Volumes/Data 2>/dev/null | tail -1 || df -k / | tail -1`);
-    const f = out.trim().split(/\s+/);
-    const total = +f[1] * 1024, free = +f[3] * 1024;
-    if (!(total > 0)) throw new Error('df');
-    S.total = total; S.free = free; S.last = Date.now();
-    S.hist.push({t:S.last, f:free}); if (S.hist.length > 300) S.hist.shift();
-    renderTop(); if (!S.scanning.size) renderSegs();
-    updateTray();
-    if (free / total < 0.05 && !S.warned) { S.warned = true; D.notification?.show({body:`Disk almost full: only ${fmt(free)} left.`}).catch(() => {}); }
-  } catch (e) { $('liveTxt').textContent = 'Can’t read disk: ' + (e.message || e); }
+    const [df, io] = (await run('/bin/df -k; echo @@; /usr/sbin/iostat -Id disk0 2>/dev/null | tail -1')).split('@@');
+    const vols = df.split('\n').map(l => l.match(/^(\/dev\/disk\d+)\S*\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+%.*?\s(\/.*)$/)).filter(Boolean).map(m => ({d:m[1], size:+m[2] * 1024, used:+m[3] * 1024, free:+m[4] * 1024, at:m[5].replace(/^(?:\S+\s+\S+\s+\d+%\s+)/, '')}));
+    const data = vols.find(v => v.at === '/System/Volumes/Data') || vols.find(v => v.at === '/'); if (!data) throw new Error('no disk');
+    const same = vols.filter(v => v.d === data.d && v !== data), vm = same.find(v => v.at.endsWith('/VM'))?.used || 0;
+    const os = same.filter(v => !v.at.endsWith('/VM')).map(v => ({n:{'/':'System', '/System/Volumes/Preboot':'Startup files and updates', '/System/Volumes/Update':'Update staging'}[v.at] || base(v.at), v:v.used, p:'vol:' + v.at}));
+    const left = data.size - data.free - data.used - vm - sum(os); if (left > 1e6) os.push({n:'Recovery and disk records', v:left, p:'vol:rest'});
+    S.disk = {total:data.size, free:data.free, data:data.used, vm, vols:os}; const now = Date.now();
+    const mb = +(io || '').trim().split(/\s+/)[2];
+    if (mb >= 0) { if (S.ioLast && now > S.ioLast.t) S.io.push(Math.max(0, (mb - S.ioLast.mb) * 1048576 / ((now - S.ioLast.t) / 1000))); S.ioLast = {t:now, mb}; S.io = S.io.slice(-60); }
+    S.last = now; S.hist.push({t:now, f:data.free}); while (S.hist[0].t < now - 6e5) S.hist.shift();
+    if (S.hist.length === 1) renderMap(); renderTop(); renderSide(); updateTray(); if (S.tab === 'clean') renderSum();
+    if (data.free / data.size < 0.05 && !S.warned) { S.warned = true; D.notification?.show({body:`Disk almost full: ${fmt(data.free)} left.`}).catch(() => {}); }
+  } catch {} finally { polling = false; renderLive(); }
 }
-function tick() {
-  if (!S.native) return;
-  const s = Math.round((Date.now() - S.last) / 1000);
-  $('live').classList.toggle('off', s > 10);
-  $('liveTxt').textContent = !S.last ? 'Connecting…' : s < 3 ? 'Live · just now' : `Live · ${s}s ago`;
-}
-function scanSegs(ids = SEG.map(s => s.id)) {
-  for (const id of ids) {
-    const s = SEG.find(x => x.id === id);
-    S.scanning.add(id);
-    lim(() => run(s.cmd || duCmd(s.paths)))
-      .then(o => { const [k, d] = o.trim().split(/\s+/).map(Number); S.seg[id] = (k || 0) * 1024; (d > 0 && !k) ? S.denied.add(id) : S.denied.delete(id); })
-      .catch(() => { S.seg[id] = S.seg[id] || 0; })
-      .finally(() => { S.scanning.delete(id); renderTop(); renderSegs(); });
-  }
-  renderTop(); renderSegs();
-}
-async function scanClean() {
-  S.cscan = true; renderClean();
+/* Names, icons, open apps and purgeable space come from macOS itself, through JavaScript for Automation. */
+const JXA = q => `ObjC.import('AppKit');var Q=${JSON.stringify(q)};
+function png(p){var r=$.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(null,56,56,8,4,true,false,$.NSDeviceRGBColorSpace,0,0);$.NSGraphicsContext.saveGraphicsState;$.NSGraphicsContext.setCurrentContext($.NSGraphicsContext.graphicsContextWithBitmapImageRep(r));$.NSWorkspace.sharedWorkspace.iconForFile(p).drawInRect($.NSMakeRect(0,0,56,56));$.NSGraphicsContext.restoreGraphicsState;return ObjC.unwrap(r.representationUsingTypeProperties($.NSBitmapImageFileTypePNG,$()).base64EncodedStringWithOptions(0))}
+function run(){var w=$.NSWorkspace.sharedWorkspace,o={ids:{},paths:{},open:[]};
+Q.ids.forEach(function(id){try{var u=w.URLForApplicationWithBundleIdentifier(id);if(!u||u.isNil())return;var p=ObjC.unwrap(u.path);o.ids[id]={n:ObjC.unwrap($.NSFileManager.defaultManager.displayNameAtPath(p)),i:png(p)}}catch(e){}});
+Q.paths.forEach(function(p){try{o.paths[p]=png(p)}catch(e){}});
+var r=w.runningApplications;for(var i=0;i<r.count;i++){var a=r.objectAtIndex(i);if(a.activationPolicy==0)o.open.push(ObjC.unwrap(a.bundleIdentifier))}
+var u=$.NSURL.fileURLWithPath('/');function cap(k){var v=Ref();u.getResourceValueForKeyError(v,k,null);return Number(ObjC.unwrap(v[0]))}
+o.purge=cap('NSURLVolumeAvailableCapacityForImportantUsageKey')-cap('NSURLVolumeAvailableCapacityKey');return JSON.stringify(o)}`;
+async function ask(ids = [], paths = []) {
   try {
-    const out = await lim(() => run(`cd "$HOME/Library/Caches" 2>/dev/null && du -skx -- * .[!.]* 2>/dev/null`));
-    S.appc = out.split('\n').map(l => { const m = l.match(/^(\d+)\t(.+)$/); return m && {name:m[2], size:+m[1] * 1024}; })
-      .filter(a => a && a.size >= 1e5).sort((a, b) => b.size - a.size);
-  } catch { S.appc = []; }
-  await Promise.all(CLEAN.map(c => lim(() => run(duCmd([c.path]))).then(o => { S.clean[c.id] = (parseInt(o, 10) || 0) * 1024; }).catch(() => { S.clean[c.id] = 0; })));
-  S.cscan = false;
-  if (!S.selInit) { S.selInit = true; defaultSel(); }
-  const keys = new Set(cleanItems().map(i => i.key)); for (const k of [...S.sel]) if (!keys.has(k)) S.sel.delete(k);
-  renderClean();
+    const o = JSON.parse(await run('/usr/bin/osascript -l JavaScript -', {input:JXA({ids, paths}), timeout:30000}));
+    for (const [id, a] of Object.entries(o.ids)) { S.names.set(id, a.n.replace(/\.app$/, '')); S.icons.set(id, 'data:image/png;base64,' + a.i); }
+    for (const [p, i] of Object.entries(o.paths)) S.icons.set(p, 'data:image/png;base64,' + i);
+    S.running = new Set(o.open); S.purge = Math.max(0, o.purge || 0);
+  } catch {}
 }
-function defaultSel() {
-  S.sel.clear();
-  for (const i of cleanItems()) if (!i.perm && !/^app:com\.apple\./.test(i.key)) S.sel.add(i.key);
-}
-const abs = p => p.startsWith('~/') ? S.home + '/' + p.slice(2) : p;
+async function loadIcons() { if (!S.native) return; const want = sorted(S.cat.app.kids).slice(0, 45).map(k => k.p).filter(p => p.endsWith('.app') && !S.icons.has(p)); if (want.length) { await ask([], want); renderMap(); } }
 
-/* ---------- cleaning ---------- */
-function openSheet() {
-  const sel = selected(); if (!sel.length || !S.native) return;
-  const t = sel.reduce((a, i) => a + i.size, 0);
-  $('sheetTitle').textContent = `Clean ${fmt(t)}?`;
-  $('sheetSub').textContent = `${sel.length} item${sel.length > 1 ? 's' : ''} selected.` + (sel.some(i => i.perm) ? ' The Trash is always emptied for good.' : '');
-  $('sheetList').innerHTML = sel.map(i => `<li><span>${esc(i.name)}</span><b>${fmt(i.size)}</b></li>`).join('');
-  $('prog').textContent = ''; $('go').disabled = false; $('cancel').disabled = false;
-  $('sheet').showModal();
+/* ---------- clean up ---------- */
+const OWNER = {Google:'com.google.Chrome', Firefox:'org.mozilla.firefox', Mozilla:'org.mozilla.firefox', 'Docker Desktop':'com.docker.docker', Codex:'com.openai.codex', 'Microsoft Edge':'com.microsoft.edgemac', BraveSoftware:'com.brave.Browser', Arc:'company.thebrowser.Browser'};
+const TOOL = {pip:'pip downloads', Homebrew:'Homebrew downloads', 'ms-playwright':'Playwright browsers', 'go-build':'Go build cache', Yarn:'Yarn packages', CocoaPods:'CocoaPods', 'node-gyp':'node-gyp headers', electron:'Electron downloads', huggingface:'Hugging Face models', uv:'uv packages', whisper:'Whisper models', puppeteer:'Puppeteer browsers', torch:'PyTorch models'};
+const EXTRA = [
+  {p:'~/Library/Logs', n:'Logs', note:'App and crash logs', ic:'log'},
+  {p:'~/Library/Developer/Xcode/DerivedData', n:'Xcode build data', note:'Xcode makes it again on the next build', ic:'term', own:'com.apple.dt.Xcode'},
+  {p:'~/Library/Developer/CoreSimulator/Caches', n:'Simulator caches', note:'iOS Simulator start-up files', ic:'term'},
+  {p:'~/.npm/_cacache', n:'npm packages', note:'Downloaded again when needed', ic:'term'},
+  {p:'~/.bun/install/cache', n:'Bun packages', note:'Downloaded again when needed', ic:'term'},
+  {p:'~/.gradle/caches', n:'Gradle caches', note:'Android and Java builds', ic:'term'},
+  {p:'~/Library/Developer/Xcode/iOS DeviceSupport', n:'iOS device support', note:'Copied again when you connect a device', ic:'term', check:true},
+  {p:'~/.cargo/registry', n:'Cargo registry', note:'Rust crates, downloaded again', ic:'term', check:true},
+  {p:'~/.pub-cache/hosted', n:'Dart and Flutter packages', note:'Downloaded again by pub get', ic:'term', check:true},
+  {p:'~/.Trash', n:'Trash', note:'Emptied for good', ic:'bin', check:true, perm:true},
+];
+const APPLE = /^(com\.apple\.|(GeoServices|CloudKit|FamilyCircle|GameKit|PassKit|PHTPhenotype|AMSDataMigratorTool|ConversationCache|Animoji|askpermissiond|familycircled|SiriTTS|TemporaryItems)$)/;
+const owner = n => OWNER[n] || (/^[\w-]+(\.[\w-]+){1,}$/.test(n) ? n.replace(/\.ShipIt$/, '') : '');
+function items() {
+  const out = [], kids = sorted(S.cat.cache.kids), A = abs('~/Library/Caches/'), B = abs('~/.cache/');
+  const app = kids.filter(k => k.p.startsWith(A)), apple = app.filter(k => APPLE.test(k.n)), rest = app.filter(k => !APPLE.test(k.n));
+  const big = rest.filter((k, i) => i < 14 && k.v >= 2e7), small = rest.filter(k => !big.includes(k));
+  const mk = k => { const id = owner(k.n), upd = /\.ShipIt$/.test(k.n); return {key:k.p, n:(S.names.get(id) || TOOL[k.n] || k.n) + (upd ? ' updates' : ''), note:TOOL[k.n] ? 'Downloaded again when needed' : nice(k.p), v:k.v, paths:[k.p], ic:TOOL[k.n] ? 'term' : 'dir', id, open:S.running.has(id), p:k.p, dir:true}; };
+  out.push(...big.map(mk));
+  if (small.length) out.push({key:'small', n:plural(small.length, 'smaller app cache'), note:'Small folders, grouped', v:sum(small), paths:small.map(k => k.p), ic:'dir', skipOpen:true});
+  for (const e of EXTRA) { const v = S.extra.get(e.p); if (v > 1e6) out.push({...e, key:e.p, v, paths:[e.p], keepDir:true, dir:true, open:e.own ? S.running.has(e.own) : false, id:e.own}); }
+  for (const k of kids.filter(k => k.p.startsWith(B) && k.v >= 5e7)) out.push({key:k.p, n:TOOL[k.n] || k.n, note:/hugging|whisper|torch/.test(k.n) ? 'Large download if you need it again' : nice(k.p), v:k.v, paths:[k.p], ic:/hugging|whisper|torch/.test(k.n) ? 'chip' : 'term', check:true, p:k.p, dir:true});
+  if (apple.length) out.push({key:'apple', n:'Apple app caches', note:`${plural(apple.length, 'folder')}, macOS manages these itself`, v:sum(apple), paths:apple.map(k => k.p), ic:'dir', check:true});
+  return out.sort((a, b) => b.v - a.v);
 }
-async function doClean() {
-  const sel = selected(), mode = $('mTrash').checked ? 'trash' : 'del';
-  $('go').disabled = $('cancel').disabled = true;
-  const before = S.free, expect = sel.reduce((a, i) => a + i.size, 0);
-  const targets = [];
-  for (const it of sel) for (const p of it.paths) {
-    if (it.self) targets.push({p:abs(p), perm:false});
-    else { try { for (const e of await D.fs.readdir(abs(p))) targets.push({p:abs(p) + '/' + e.name, perm:it.perm}); } catch { targets.push({p:null, err:true}); } }
+async function scanExtra() {
+  const want = EXTRA.map(e => ({p:abs(e.p), k:e.p})), got = new Map();
+  try { await measure(want, {par:4, lock:[], on:n => got.set(n.k, n.v)}).done; } catch {}
+  S.extra = got;
+  const ids = [...new Set([...S.cat.cache.kids.filter(k => k.v > 2e7).map(k => owner(k.n)), 'com.apple.dt.Xcode'])].filter(i => /^[\w.-]+$/.test(i) && !i.startsWith('com.apple.a')); await ask(ids);
+  if (!S.selInit) { S.selInit = true; items().forEach(i => { if (!i.check && !i.open) S.sel.add(i.key); }); }
+  renderClean(); renderTop(); trayKey = ''; updateTray(); if (S.tab === 'map' && here()?.id === 'app') loadIcons();
+}
+const picked = () => items().filter(i => S.sel.has(i.key));
+function renderClean() {
+  const all = items(), safe = all.filter(i => !i.check), check = all.filter(i => i.check);
+  setText($('tclean'), sum(safe) ? fmt(sum(safe)) : ''); setText($('v-clean'), S.selInit ? fmt(sum(safe)) : '…'); if (S.tab !== 'clean') return;
+  const row = i => `<label class="ci"><input type="checkbox" id="k-${esc(i.key)}" data-k="${esc(i.key)}" ${S.sel.has(i.key) ? 'checked' : ''}>${S.icons.has(i.id) ? `<span class="av"><img src="${S.icons.get(i.id)}" alt=""></span>` : `<span class="av gl">${IC[i.ic]}</span>`}<span class="t"><span class="ell">${esc(i.n)}</span><span class="ell sub">${esc(i.note)}</span></span>${i.open ? '<span class="tag">Open now</span>' : '<span></span>'}<span class="num">${fmt(i.v)}</span></label>`;
+  const sec = (n, d, a, k) => a.length ? `<h2>${n}<small>${d}</small><button data-all="${k}">${a.every(i => S.sel.has(i.key)) ? 'Untick all' : 'Tick all'}</button></h2>${a.map(row).join('')}` : '';
+  const f = document.activeElement?.id;
+  $('clist').innerHTML = all.length ? sec('Safe to clean', 'Apps rebuild these on their own', safe, 'safe') + sec('Check first', 'Slow to get back, or gone for good', check, 'check') : `<div style="display:flex;height:100%"><div class="msg">${S.selInit ? '<h3>Nothing to clean</h3>Your caches are empty.' : '<h3>Looking for caches…</h3>This follows the first measurement.'}</div></div>`;
+  const shown = [...safe, ...check]; [...$('clist').querySelectorAll('.ci')].forEach((el, i) => { if (shown[i].p) el._n = {...shown[i], p:abs(shown[i].p)}; });
+  if (f) document.getElementById(f)?.focus({preventScroll:true}); renderSum();
+}
+function renderSum() {
+  const v = sum(picked()), d = S.disk; setText($('stot'), fmt(v)); $('cleanBtn').disabled = !v || !!S.cleaning;
+  const u = d.total ? (d.total - d.free) / d.total * 100 : 0, c = d.total ? v / d.total * 100 : 0;
+  $('ba').innerHTML = `<div><span>Free now</span><span class="num">${fmt(d.free)}</span></div><span class="tr"><i style="width:${u}%"></i></span><div><span>Free after</span><span class="num"><b>${fmt(d.free + v)}</b></span></div><span class="tr"><i style="width:${u - c}%"></i><i style="width:${c}%"></i></span>`;
+}
+$('clist').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; e.target.checked ? S.sel.add(k) : S.sel.delete(k); renderClean(); });
+$('clist').addEventListener('click', e => { const k = e.target.dataset.all; if (!k) return; const a = items().filter(i => !!i.check === (k === 'check')), on = a.every(i => S.sel.has(i.key)); a.forEach(i => on ? S.sel.delete(i.key) : S.sel.add(i.key)); renderClean(); });
+
+/* one dialog for every removal */
+let onYes = null, onNo = null;
+function dialog({title, text, list = [], yes, red = true, act}) {
+  setText($('dh'), title); setText($('dp'), text); $('dlist').innerHTML = list.map(i => `<li><span class="ell">${esc(i.n)}</span><span class="num">${fmt(i.v)}</span></li>`).join(''); $('dlist').hidden = !list.length;
+  $('dprog').hidden = true; $('dprog').firstChild.style.width = 0; setText($('dstat'), ''); setText($('dyes'), yes); $('dyes').className = 'btn ' + (red ? 'red' : 'go'); $('dyes').hidden = false; $('dyes').disabled = $('dno').disabled = false; setText($('dno'), 'Cancel');
+  onYes = act; onNo = null; if (!$('dlg').open) $('dlg').showModal();
+}
+$('dno').onclick = () => onNo ? onNo() : $('dlg').close();
+$('dyes').onclick = () => onYes?.();
+$('dlg').addEventListener('cancel', e => { if (S.cleaning) { e.preventDefault(); onNo?.(); } });
+function openClean() {
+  const sel = picked(); if (!sel.length || S.cleaning) return; const v = sum(sel), trash = $('mTrash').checked, open = sel.filter(i => i.open).map(i => i.n);
+  dialog({title: trash ? `Move ${fmt(v)} to the Trash?` : `Delete ${fmt(v)}?`,
+    text:(trash ? 'You can put items back until you empty the Trash.' : 'This can’t be undone.') + (sel.some(i => i.perm) ? ' What is already in the Trash is deleted for good.' : '') + (open.length ? ` Still open: ${open.join(', ')}.` : ''),
+    list:sel, yes: trash ? 'Move to Trash' : 'Delete', red:!trash, act:() => doClean(sel, trash)});
+}
+async function doClean(sel, trash) {
+  S.cleaning = true; let stop = false, fail = 0, done = 0; const before = S.disk.free, v = sum(sel);
+  $('dlist').hidden = true; $('dyes').hidden = true; $('dprog').hidden = false; setText($('dno'), 'Stop'); setText($('dh'), trash ? 'Moving to the Trash…' : 'Cleaning…'); setText($('dp'), 'Items an app is using are skipped.');
+  onNo = () => { stop = true; $('dno').disabled = true; setText($('dstat'), 'Stopping after the current item…'); };
+  const step = n => { if (stop) return; $('dprog').firstChild.style.width = done / v * 100 + '%'; setText($('dstat'), `${n}${S.disk.free > before ? `, ${fmt(S.disk.free - before)} freed so far` : ''}`); };
+  for (const it of sel) {
+    if (stop) break; step(it.n);
+    if (!S.native) { await new Promise(r => setTimeout(r, 260)); S.disk.free += it.v; S.disk.data -= it.v; sampleRemove(it); }
+    else {
+      const jobs = [];
+      for (const p0 of it.paths) {
+        const p = abs(p0);
+        if (it.skipOpen && S.running.has(owner(base(p)))) continue;
+        /* never follow a link out of a cache folder */
+        try { const st = await D.fs.lstat(p); if (st.isSymbolicLink) continue; if (!st.isDirectory) { jobs.push(p); continue; } const k = await D.fs.readdir(p); k.length > 400 && !it.keepDir ? jobs.push(p) : k.forEach(e => jobs.push(p + '/' + e.name)); } catch (e) { if (!/ENOENT/.test(e.message)) fail++; }
+      }
+      let i = 0; const work = async () => { while (i < jobs.length && !stop) { const p = jobs[i++]; try { trash && !it.perm ? await D.shell.trashItem(p) : await D.fs.rm(p, {recursive:true, force:true}); } catch { fail++; } done += it.v / jobs.length; step(it.n); } };
+      const d0 = done; await Promise.all([work(), work(), work()]); if (!stop) done = d0 + it.v; continue;
+    }
+    done += it.v; step(it.n); renderTop(); renderSide(); renderSum();
   }
-  let ok = 0, fail = 0;
-  for (const [n, t] of targets.entries()) {
-    $('prog').textContent = `Cleaning ${n + 1} of ${targets.length}…`;
-    if (t.err) { fail++; continue; }
-    try { if (mode === 'trash' && !t.perm) await D.shell.trashItem(t.p); else await D.fs.rm(t.p, {recursive:true, force:true}); ok++; }
-    catch { fail++; }
-  }
-  $('sheet').close();
-  await new Promise(r => setTimeout(r, 1500));
-  await poll();
-  const freed = Math.max(0, S.free - before);
-  const msg = mode === 'trash' && !sel.every(i => i.perm)
-    ? `Moved about ${fmt(expect)} to the Trash. Empty the Trash to free the space.`
-    : `Cleared about ${fmt(expect)} · free space up ${fmt(freed)}.`;
-  toast(msg + (fail ? ` ${fail} protected item${fail > 1 ? 's' : ''} skipped.` : ''));
-  D.notification?.show({body:msg}).catch(() => {});
-  scanClean(); scanSegs(['cache', 'dev', 'trash', 'lib']);
+  if (S.native) { await new Promise(r => setTimeout(r, 1200)); polling = false; await poll(); }
+  S.cleaning = false; onNo = null; $('dno').disabled = false; setText($('dno'), 'Done'); $('dprog').firstChild.style.width = '100%';
+  const f = Math.max(0, S.disk.free - before), body = trash ? `About ${fmt(done)} is in the Trash. Empty it to free the space.` : `Free space went from ${fmt(before)} to ${fmt(S.disk.free)}.`;
+  setText($('dh'), stop ? 'Stopped' : trash ? 'Moved to the Trash' : `${fmt(f)} freed`); setText($('dp'), body); setText($('dstat'), fail ? `${plural(fail, 'item')} in use or protected, skipped.` : '');
+  S.sel.clear(); renderClean(); renderTop();
+  if (S.native) { D.notification?.show({body}).catch(() => {}); S.kids.clear(); scan(['cache','dev','trash','hid']); } else renderMap();
+}
+function trashNode(n) {
+  dialog({title:`Move “${n.n}” to the Trash?`, text:`${fmt(n.v)}, ${nice(n.p)}. You can put it back until you empty the Trash.`, yes:'Move to Trash', act:async () => {
+    $('dyes').disabled = true;
+    try { await D.shell.trashItem(abs(n.p)); toast(`${n.n} is in the Trash`); } catch (e) { $('dlg').close(); return toast('Couldn’t move it: ' + e.message); }
+    $('dlg').close(); if (S.files) S.files.list = S.files.list.filter(f => f.p !== n.p);
+    for (const e of S.kids.values()) e.list = e.list.filter(k => k.p !== n.p);
+    const c = CATS.find(c => S.cat[c.id].kids.some(k => n.p === k.p || n.p.startsWith(k.p + '/')));
+    if (c) { const st = S.cat[c.id]; st.v -= n.v; st.kids = st.kids.map(k => n.p === k.p ? null : n.p.startsWith(k.p + '/') ? {...k, v:k.v - n.v} : k).filter(Boolean); }
+    S.trail.forEach(t => { if (t.p && n.p.startsWith(t.p + '/')) t.v -= n.v; }); save(); drawScan(); renderMap(); renderFiles();
+  }});
 }
 
-/* ---------- menu bar + icons ---------- */
+/* ---------- large files ---------- */
+const KINDS = [['Video','film',/\.(mp4|mov|mkv|avi|webm|m4v|mxf|braw)$/i],['Archives','zip',/\.(zip|gz|zst|tar|tgz|7z|rar|xz|pkg|xip|ipsw|whl)$/i],['Disk images','disk',/\.(dmg|iso|img|qcow2|raw|vmdk|sparseimage)$/i],['AI models','chip',/\.(gguf|safetensors|ckpt|pth?|bin|onnx|mlmodelc?|npz)$|\/(huggingface|hf_cache|models--)[^]*\/blobs\//i]];
+const kindOf = p => KINDS.find(k => k[2].test(p)) || ['Other','file'];
+async function findFiles() {
+  if (S.files?.busy) return; const f = S.files = {list:[], busy:true}; renderFiles(); if (!S.native) return;
+  const top = await children('~', n => n !== '.Trash'), roots = (await Promise.all(top.map(t => ['Library','Documents','.cache'].includes(t.n) ? children(t.p) : [t]))).flat();
+  const cp = D.childProcess.spawn('/bin/sh', ['-c', `tr '\\n' '\\0' | xargs -0 -P4 -n1 sh -c 'find "$0" -xdev -type f -size +204800k -exec stat -f "%b%t%m%t%N" {} + 2>/dev/null'`]); let buf = '';
+  const done = new Promise(r => { cp.on('close', r); cp.on('error', r); }), draw = renderFiles;
+  cp.stdout.on('data', c => { const a = (buf + c).split('\n'); buf = a.pop(); for (const l of a) { const m = l.match(/^(\d+)\t(\d+)\t(.*)$/); if (m && +m[1]) f.list.push({p:m[3], n:base(m[3]), v:+m[1] * 512, t:+m[2] * 1000}); } later(draw, 400); });
+  try { await cp.stdin.write(roots.map(r => r.p).join('\n') + '\n'); await cp.stdin.end(); } catch {}
+  await done; f.busy = false; renderFiles();
+}
+function renderFiles() {
+  if (S.tab !== 'files') return; const f = S.files || {list:[]}, by = k => k === 'All' ? f.list : f.list.filter(x => kindOf(x.p)[0] === k);
+  const kinds = ['All', ...KINDS.map(k => k[0]), 'Other'].filter(k => k === 'All' || by(k).length); if (!kinds.includes(S.fkind)) S.fkind = 'All';
+  const list = [...by(S.fkind)].sort((a, b) => S.fsort === 'size' ? b.v - a.v : a.t - b.t).slice(0, 300);
+  $('flist').innerHTML = `<div class="pills">${kinds.map(k => `<button class="pill" data-kind="${k}" aria-pressed="${k === S.fkind}">${k} <span class="num sub">${fmt(sum(by(k)))}</span></button>`).join('')}<span style="flex:1"></span><button class="pill" data-sort aria-label="Change sort order">${S.fsort === 'size' ? 'Largest first' : 'Oldest first'}</button></div>` +
+    (list.length ? list.map(x => `<div class="fi"><span class="av gl">${IC[kindOf(x.p)[1]]}</span><span class="t"><span class="ell">${esc(x.n)}</span><span class="ell sub"><bdi>${esc(nice(x.p).slice(0, -x.n.length - 1))}</bdi></span></span><span class="sub when">${ago(x.t)}</span><span class="num">${fmt(x.v)}</span><span class="act"><button class="icb" data-f="show" aria-label="Show ${esc(x.n)} in Finder" title="Show in Finder">${IC.dir}</button>${canTrash(x.p) ? `<button class="icb" data-f="trash" aria-label="Move ${esc(x.n)} to the Trash" title="Move to Trash">${IC.bin}</button>` : '<span style="width:28px"></span>'}</span></div>`).join('') : '') +
+    (f.busy ? '<div class="msg" style="max-width:none">Searching your home folder for files over 200 MB…</div>' : list.length ? '' : '<div class="msg"><h3>No files over 200 MB</h3></div>');
+  [...$('flist').querySelectorAll('.fi')].forEach((el, i) => el._n = list[i]);
+}
+$('flist').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.kind) { S.fkind = b.dataset.kind; return renderFiles(); }
+  if ('sort' in b.dataset) { S.fsort = S.fsort === 'size' ? 'age' : 'size'; return renderFiles(); }
+  const n = b.closest('.fi')._n; if (needApp()) return; b.dataset.f === 'show' ? say(D.shell.showItemInFolder(n.p)) : trashNode(n);
+});
+
+/* ---------- menu bar, icons, window ---------- */
 function drawIcon() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.shadowColor = '#0003'; g.shadowBlur = 10; g.shadowOffsetY = 4;
-  g.beginPath(); g.roundRect(24, 22, 208, 208, 48);
-  const gr = g.createLinearGradient(0, 22, 0, 230); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#dedee4'); g.fillStyle = gr; g.fill();
-  g.shadowColor = 'transparent';
-  g.lineWidth = 30; g.strokeStyle = '#e5e5ea'; g.beginPath(); g.arc(128, 126, 62, 0, Math.PI * 2); g.stroke();
-  const cols = ['#0a84ff', '#ff9f0a', '#ff375f', '#bf5af2', '#5e5ce6', '#ff453a', '#8e8e93'], fr = [.18, .12, .12, .09, .13, .07, .11];
-  let a = -Math.PI / 2;
-  fr.forEach((f, i) => { g.strokeStyle = cols[i]; g.beginPath(); g.arc(128, 126, 62, a + .025, a + f * Math.PI * 2 - .025); g.stroke(); a += f * Math.PI * 2; });
-  g.fillStyle = '#1d1d1f'; g.beginPath(); g.roundRect(104, 116, 48, 22, 6); g.fill(); g.fillStyle = '#30d158'; g.beginPath(); g.arc(143, 127, 4, 0, 7); g.fill();
+  g.shadowColor = '#0005'; g.shadowBlur = 10; g.shadowOffsetY = 4; g.beginPath(); g.roundRect(24, 22, 208, 208, 48);
+  const bg = g.createLinearGradient(0, 22, 0, 230); bg.addColorStop(0, '#34343c'); bg.addColorStop(1, '#17171b'); g.fillStyle = bg; g.fill(); g.shadowColor = 'transparent';
+  const r = (x, y, w, h, a, b) => { const l = g.createLinearGradient(x, y, x, y + h); l.addColorStop(0, a); l.addColorStop(1, b); g.fillStyle = l; g.beginPath(); g.roundRect(x, y, w, h, 11); g.fill(); };
+  r(52, 50, 88, 98, '#87a0ff', '#5875e8'); r(148, 50, 56, 58, '#ff925f', '#e5632d'); r(148, 116, 56, 32, '#ffb793', '#f08a5c'); r(52, 156, 58, 46, '#2fd3ab', '#0fa583'); r(118, 156, 86, 46, '#6d6d78', '#4c4c56');
   return c.toDataURL('image/png');
 }
-function trayIcon() {
-  const c = document.createElement('canvas'); c.width = c.height = 36; const g = c.getContext('2d');
-  g.lineWidth = 3; g.strokeStyle = g.fillStyle = '#000';
-  g.beginPath(); g.roundRect(3, 10, 30, 16, 4); g.stroke();
-  g.beginPath(); g.roundRect(7, 14, 15, 8, 2); g.fill();
-  return c.toDataURL('image/png');
+function trayIcon(u) {
+  const c = document.createElement('canvas'); c.width = c.height = 36; const g = c.getContext('2d'); g.lineWidth = 2.6; g.strokeStyle = g.fillStyle = '#000';
+  g.beginPath(); g.roundRect(3, 9, 30, 18, 5); g.stroke(); g.beginPath(); g.roundRect(7, 13, Math.max(3, 22 * u), 10, 2); g.fill(); return c.toDataURL('image/png');
 }
-let TRAY = '', trayKey = '';
+let trayKey = '';
 function updateTray() {
-  if (!S.trayOk || !S.total) return;
-  const title = fmt(S.free), cl = fmt(cleanTotal()), key = title + cl;
-  if (key === trayKey) return; trayKey = key;
-  D.tray.set({icon:TRAY, title, toolTip:`${fmt(S.free)} available of ${fmt(S.total)}`, menu:[
-    {label:`${fmt(S.free)} available of ${fmt(S.total)}`, enabled:false},
-    {label:`Cleanable caches: ${cl}`, enabled:false},
-    {type:'separator'},
-    {label:'Open Storage Viewer', click:() => D.window.show()},
-    {label:'Rescan', click:rescan},
-  ]}).catch(() => { S.trayOk = false; });
+  const d = S.disk; if (!S.trayOk || !d.total) return; const title = fmt(d.free), key = title + S.t + S.sel.size; if (key === trayKey) return; trayKey = key;
+  const top = sorted(CATS.filter(c => c.src).map(c => ({n:c.n, v:valueOf(c.id), id:c.id}))).slice(0, 5), show = f => () => { say(D.window.show()); f(); };
+  D.tray.set({icon:trayIcon((d.total - d.free) / d.total), title, toolTip:`${title} free of ${fmt(d.total)}`, menu:[
+    {label:`${title} free of ${fmt(d.total)}`, enabled:false}, {type:'separator'}, ...top.map(t => ({label:`${t.n}: ${fmt(t.v)}`, click:show(() => { setTab('map'); goto([{id:t.id, n:t.n}]); })})), {type:'separator'},
+    {label:`Clean up ${fmt(sum(items().filter(i => !i.check)))}…`, click:show(() => setTab('clean'))}, {label:'Find large files', click:show(() => setTab('files'))}, {label:'Measure again', click:rescan}, {type:'separator'}, {label:'Open Storage Viewer', click:show(() => {})}]}).catch(() => { S.trayOk = false; });
 }
-function rescan() { if (!S.native) return; S.hist.length = Math.min(S.hist.length, 300); scanSegs(); scanClean(); poll(); }
+let big = null;
+async function toggleMini() {
+  try {
+    if (innerHeight > 300) { const b = await D.window.getBounds(); big = {width:b.width, height:b.height}; await D.window.place({pin:'top_right', width:400, height:150}); }
+    else await D.window.place({pin:'top_right', ...(big || {width:1040, height:720})});
+  } catch (e) { toast('Can’t resize the window: ' + e.message); }
+}
+function rescan() { if (needApp()) return; if (S.busy.size) return toast('Already measuring'); S.kids.clear(); S.files = S.tab === 'files' ? null : S.files; scan(); if (S.tab === 'files') findFiles(); }
+function setTab(t) {
+  S.tab = t; for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const p of ['map','clean','files']) $('p-' + p).hidden = p !== t;
+  tip(); renderSide(); if (t === 'map') renderMap(); if (t === 'clean') { renderClean(); if (S.native) ask().then(renderClean); } if (t === 'files') S.files ? renderFiles() : findFiles();
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
+document.querySelector('.tabs').addEventListener('keydown', e => { const o = ['map','clean','files'], i = o.indexOf(S.tab), d = {ArrowRight:1, ArrowLeft:-1}[e.key]; if (d) { setTab(o[(i + d + 3) % 3]); $('t-' + S.tab).focus(); } });
+$('st-clean').onclick = () => setTab('clean'); $('cleanBtn').onclick = openClean; $('rescan').onclick = rescan; $('mini').onclick = () => needApp() || toggleMini();
+$('v-map').onclick = () => { S.view = 'map'; renderMap(); }; $('v-list').onclick = () => { S.view = 'list'; renderMap(); };
+$('reveal').onclick = () => { if (needApp()) return; const t = here(); say(D.shell.showItemInFolder(t.p || abs(CAT[t.id].src[0][0]))); };
+$('crumb').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (b) goto(S.trail.slice(0, +b.dataset.up)); });
+const pick = e => { const b = e.target.closest('[data-c]'); if (!b || b.dataset.c === 'free') return; if (S.tab !== 'map') setTab('map'); const id = b.dataset.c; goto(S.trail.length === 1 && S.trail[0].id === id ? [] : [{id, n:CAT[id].n}]); };
+$('side').addEventListener('click', pick); $('bar').addEventListener('click', pick);
+for (const id of ['map','mlist']) $(id).addEventListener('click', e => {
+  if (e.target.closest('[data-act=privacy]')) { if (!needApp()) say(run('/usr/bin/open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"')); return; }
+  const el = e.target.closest('.cell,.li'); if (el?._n) { const r = el.getBoundingClientRect(); openNode(el._n, e.clientX || r.left + 20, e.clientY || r.top + 20); }
+});
+let roT; const ro = new ResizeObserver(() => { $('map').classList.add('now'); renderTop(); drawMap(); clearTimeout(roT); roT = setTimeout(() => $('map').classList.remove('now'), 150); }); ro.observe($('map')); ro.observe($('bar'));
 
-/* ---------- events ---------- */
-$('rescan').onclick = () => S.native ? rescan() : toast('Install the app to scan your own disk.');
-$('cleanBtn').onclick = openSheet;
-$('cancel').onclick = () => $('sheet').close();
-$('go').onclick = doClean;
-$('clList').addEventListener('change', e => {
-  const k = e.target.dataset.k; if (!k) return;
-  if (k === '*apps') cleanItems().filter(i => i.key.startsWith('app:')).forEach(i => e.target.checked ? S.sel.add(i.key) : S.sel.delete(i.key));
-  else e.target.checked ? S.sel.add(k) : S.sel.delete(k);
-  renderClean();
-});
-$('clList').addEventListener('click', e => { if (e.target.closest('#tog')) { S.open = !S.open; renderClean(); } });
-$('segList').addEventListener('click', e => {
-  const b = e.target.closest('.go'); if (!b) return;
-  if (!S.native) return toast('Install the app to open folders.');
-  D.shell.showItemInFolder(abs(b.dataset.p)).catch(err => toast('Can’t open: ' + err.message));
-});
+/* ---------- sample data, for the page outside the app ---------- */
+function sample() {
+  const G = 1e9, k = (dir, l) => l.map(([n, v, sub]) => { const p = dir + '/' + n; if (sub) S.kids.set(p, {list:k(p, sub), lock:[], t:Infinity}); return {n, v:v * G, p, dir:!!sub}; });
+  const set = (id, kids) => { S.cat[id] = {kids, lock:[], v:sum(kids)}; };
+  set('docs', k('~/Documents', [['Client films',38.2,[['Harbour launch',16.4,[['footage_A.mov',9.8],['footage_B.mov',5.1],['grade.drp',1.5]]],['Bakery promo',12.1,[['raw.mov',8.3],['export.mp4',3.8]]],['Old drafts',9.7,[['draft_01.mov',5.2],['draft_02.mov',4.5]]]]],['Code',21.7,[['weather-app',8.9,[['node_modules',5.2],['build',3.1],['src',.6]]],['studio-site',7.4,[['node_modules',4.4],['media',3]]],['experiments',5.4,[['notebooks',5.4]]]]],['Scans 2025',9.4],['Invoices',3.1],['Recordings',6.9],['Books',2.2],['Fonts',1.1],['Taxes',.6]]));
+  set('desk', k('~/Desktop', [['Screen recordings',5.8,[['demo.mov',3.6],['bug.mov',2.2]]],['Moodboard',2.1],['Notes',.3],['unsorted',1.2]]));
+  set('dl', k('~/Downloads', [['Xcode_27.xip',7.6],['ubuntu-26.04.iso',5.9],['stock-footage.zip',4.4],['design-kit.zip',2.6],['Installers',3.7,[['driver.dmg',2],['tool.dmg',1.7]]],['receipts',.4],['fonts.zip',.9]]));
+  set('media', [...k('~/Pictures', [['Photos Library.photoslibrary',46.3],['Lightroom',8.8]]), ...k('~/Music', [['Logic projects',7.4],['Music',5.6]]), ...k('~/Movies', [['iMovie Library',11.2]])]);
+  set('home', k('~', [['Local Sites',3.6],['Virtual Machines',9.3],['Public',.1]]));
+  set('app', k('/Applications', [['Xcode.app',12.4],['Adobe Premiere Pro.app',8.6],['Logic Pro.app',5.2],['Docker.app',2.4],['Blender.app',1.7],['Google Chrome.app',1.4],['Figma.app',.9],['Slack.app',.8],['Firefox.app',.6],['Spotify.app',.5],['Zoom.app',.4],['Notion.app',.4],['VLC.app',.2]]));
+  set('lib', k('~/Library', [['Application Support',34.6,[['Google',11.2],['Docker',9.4],['Slack',4.8],['Code',4.1],['Spotify',3.3],['Notion',1.8]]],['Containers',22.8,[['Docker data',14.2],['Mail',5.1],['Notes',3.5]]],['Group Containers',7.7],['Mobile Documents',6.2],['Messages',5.4],['Mail',4.1],['Fonts',.7],['Saved Application State',.3]]));
+  set('dev', k('~/Library/Developer', [['CoreSimulator',18.4,[['Devices',15],['Caches',3.4]]],['Xcode',21.2,[['DerivedData',14.6],['iOS DeviceSupport',5.4],['Archives',1.2]]],['Homebrew',7.8]]));
+  set('hid', k('~', [['.vscode',3.2],['.rustup',2.9],['.nvm',2.4],['.docker',1.6],['.local',2.1],['.config',.2]]));
+  set('cache', [...k('~/Library/Caches', [['Google',6.42],['com.spotify.client',3.1],['Homebrew',2.62],['pip',1.48],['com.tinyspeck.slackmacgap',.61],['ms-playwright',.59],['Yarn',.98],['com.apple.Safari',1.2],['com.apple.Music',.7],['com.figma.Desktop',.21],['org.swift.swiftpm',.013],['com.readdle.smartemail',.012]]), ...k('~/.cache', [['huggingface',9.7],['uv',1.3]]), ...k('~', [['.npm',2.4]]), ...k('~/Library', [['Logs',1.9]])]);
+  set('trash', k('~/.Trash', [['old-project.zip',4.2],['IMG_dump',1.9]]));
+  set('sys', k('/Library', [['Application Support',5.1],['System databases',4.4],['Sleep image',2.1],['Temporary app caches',1.8],['Fonts',.9]]));
+  for (const [p, v] of [['~/Library/Logs',1.9],['~/Library/Developer/Xcode/DerivedData',14.6],['~/Library/Developer/CoreSimulator/Caches',3.4],['~/.npm/_cacache',2.2],['~/Library/Developer/Xcode/iOS DeviceSupport',5.4],['~/.Trash',6.1]]) S.extra.set(p, v * G);
+  for (const [i, n] of [['com.google.Chrome','Google Chrome'],['com.spotify.client','Spotify'],['com.tinyspeck.slackmacgap','Slack'],['com.figma.Desktop','Figma']]) S.names.set(i, n); S.running.add('com.figma.Desktop');
+  const data = sum(CATS.filter(c => c.src), c => S.cat[c.id].v) + 7.3 * G, now = Date.now();
+  S.disk = {total:494.38 * G, free:494.38 * G - data - 6.4 * G - 24.3 * G, data, vm:6.4 * G, vols:[{n:'System',v:13.9 * G,p:'vol:1'},{n:'Startup files and updates',v:8.9 * G,p:'vol:2'},{n:'Recovery and disk records',v:1.5 * G,p:'vol:3'}]};
+  S.t = now; S.purge = 1.4 * G; S.smart = 'Verified'; S.past = [{t:now - 1728e5, s:{docs:S.cat.docs.v - 4.1 * G, dl:S.cat.dl.v - 7.6 * G, cache:S.cat.cache.v - 2.3 * G, app:S.cat.app.v + 1.2 * G}}];
+  S.hist = Array.from({length:60}, (_, i) => ({t:now - (59 - i) * 1e4, f:S.disk.free + 3.2e8 - i * 5e6 + Math.sin(i / 3) * 5e7})); S.io = Array.from({length:45}, (_, i) => 1.2e7 + Math.abs(Math.sin(i / 2.7) * Math.sin(i / 9)) * 6e7);
+  S.selInit = true; items().forEach(i => { if (!i.check && !i.open) S.sel.add(i.key); });
+  const day = 864e5, f = (p, v, d) => ({p, n:base(p), v:v * G, t:now - d * day});
+  S.files = {list:[f('~/Documents/Client films/Harbour launch/footage_A.mov',9.8,212),f('~/Documents/Client films/Bakery promo/raw.mov',8.3,388),f('~/Downloads/Xcode_27.xip',7.6,41),f('~/Downloads/ubuntu-26.04.iso',5.9,120),f('~/Documents/Client films/Old drafts/draft_01.mov',5.2,903),f('~/.cache/huggingface/hub/blobs/llama-3.gguf',4.9,77),f('~/Downloads/stock-footage.zip',4.4,260),f('~/Documents/Client films/Bakery promo/export.mp4',3.8,371),f('~/Desktop/Screen recordings/demo.mov',3.6,12),f('~/Downloads/design-kit.zip',2.6,540),f('~/Library/Containers/Docker data/docker.raw',2.4,0),f('~/Downloads/Installers/driver.dmg',2,801)]};
+}
+function sampleRemove(it) { const c = S.cat.cache, d = S.cat.dev; for (const p of it.paths) { S.extra.delete(p); for (const st of [c, d, S.cat.trash]) st.kids = st.kids.map(k => k.p === p || p === '~/.Trash' && st === S.cat.trash ? null : p.startsWith(k.p + '/') ? {...k, v:Math.max(0, k.v - it.v)} : k).filter(Boolean); } for (const st of [c, d, S.cat.trash]) st.v = sum(st.kids); }
 
 /* ---------- start ---------- */
-function sample() {
-  Object.assign(S, {total:SAMPLE.total, free:SAMPLE.free, seg:{...SAMPLE.seg}, clean:{...SAMPLE.clean}, appc:SAMPLE.appc.map(([name, size]) => ({name, size}))});
-  const now = Date.now(); S.hist = Array.from({length:60}, (_, i) => ({t:now - (59 - i) * 10000, f:SAMPLE.free - 1.8e9 + i * 3e7 + Math.sin(i / 4) * 2e8}));
-  defaultSel(); render();
-  $('liveTxt').textContent = 'Sample';
-}
-async function startLive() {
-  $('gate').classList.remove('on');
-  S.native = true; document.body.classList.add('native');
-  Object.assign(S, {total:0, free:0, seg:{}, clean:{}, appc:[], hist:[], selInit:false}); S.sel.clear(); S.denied.clear(); render();
-  try { S.home = await D.os.homedir(); } catch { S.home = ''; }
-  try { S.vol = (await run(`diskutil info / | awk -F': *' '/Volume Name/{print $2; exit}'`)).trim(); if (S.vol) $('vol').textContent = S.vol; } catch {}
-  await poll(); setInterval(poll, 2000); setInterval(tick, 1000); tick();
-  scanSegs(); scanClean();
-  try { if ((await D.permissions.state('menu-bar')) === 'granted') { S.trayOk = true; updateTray(); } } catch {}
-  D.Menu?.setApplicationMenu([{role:'editMenu'}, {label:'Storage', submenu:[
-    {label:'Rescan', accelerator:'CmdOrCtrl+R', click:rescan},
-    {label:'Clean selected…', accelerator:'CmdOrCtrl+K', click:openSheet}]}]).catch(() => {});
+async function live() {
+  $('gate').hidden = true;
+  Object.assign(S, {native:true, trail:[], kids:new Map(), icons:new Map(), names:new Map(), running:new Set(), sel:new Set(), extra:new Map(), selInit:false, files:null, hist:[], io:[], past:[], t:0, purge:undefined, smart:'', disk:{total:0, free:0, data:0, vm:0, vols:[]}});
+  for (const c of CATS) S.cat[c.id] = {v:undefined, kids:[], lock:[]};
+  $('free').textContent = '–';
+  S.home = await D.os.homedir();
+  run('/usr/sbin/diskutil info / ; echo @@; /usr/bin/getconf DARWIN_USER_TEMP_DIR').then(o => { const [d, t] = o.split('@@'); setText($('vol'), d.match(/Volume Name:\s+(.+)/)?.[1] || 'Macintosh HD'); S.smart = d.match(/SMART Status:\s+(.+)/)?.[1] || ''; const m = t.trim().replace(/\/T\/?$/, ''); S.tmp = m ? (m.startsWith('/var/') ? '/private' + m : m) : ''; }).catch(() => {}).then(() => {
+    /* open with the last numbers, then measure again if they are old */
+    if (!S.t || Date.now() - S.t > 18e5) scan(); else scanExtra();
+  });
+  load(); drawScan(); renderClean(); setTab(S.tab);
+  await poll(); setInterval(poll, 2000); setInterval(() => { renderLive(); }, 5000); setInterval(() => { if (!document.hidden && !S.busy.size) ask(); }, 6e4);
+  try { S.trayOk = (await D.permissions.state('menu-bar')) === 'granted'; updateTray(); } catch {}
+  D.Menu?.setApplicationMenu([{role:'editMenu'}, {label:'View', submenu:[
+    {label:'Map', accelerator:'CmdOrCtrl+1', click:() => setTab('map')}, {label:'Clean Up', accelerator:'CmdOrCtrl+2', click:() => setTab('clean')}, {label:'Large Files', accelerator:'CmdOrCtrl+3', click:() => setTab('files')}, {type:'separator'},
+    {label:'Measure Again', accelerator:'CmdOrCtrl+R', click:rescan}, {label:'Mini Window', accelerator:'CmdOrCtrl+Shift+M', click:toggleMini}]}]).catch(() => {});
 }
 async function gate() {
-  const st = await D.permissions.state().catch(() => ({}));
-  if (st['full-access'] === 'granted') return startLive();
-  $('gate').classList.add('on');
-  if (st['full-access'] === 'denied') { $('gateTxt').textContent = 'Access was turned off. Turn on full access in the app’s permissions to measure folders and clean caches.'; $('grant').textContent = 'Open permissions'; }
-  else if (st['full-access'] === 'unavailable') { $('gateTxt').textContent = 'Full access isn’t available for this app right now. Try again in a moment.'; $('grant').textContent = 'Try again'; }
-  $('grant').onclick = async () => {
-    try {
-      if (st['full-access'] === 'denied') await D.permissions.manage();
-      else await D.permissions.request(['full-access', 'menu-bar', 'notifications']);
-    } catch (e) { $('gateTxt').textContent = 'Couldn’t ask: ' + e.message; }
-    gate();
-  };
+  const st = (await D.permissions.state().catch(() => ({})))['full-access']; if (st === 'granted') return live();
+  $('gate').hidden = false; $('logo').src = drawIcon();
+  if (st === 'denied') { setText($('gateTxt'), 'Access is turned off for this app. Turn on full access in its permissions to measure your folders.'); setText($('grant'), 'Open permissions'); }
+  else if (st === 'unavailable') { setText($('gateTxt'), 'Access isn’t ready yet. Wait a moment, then try again.'); setText($('grant'), 'Try again'); }
+  $('grant').onclick = async () => { try { st === 'denied' ? await D.permissions.manage() : st !== 'unavailable' && await D.permissions.request(['full-access','menu-bar','notifications']); } catch (e) { setText($('gateTxt'), 'macOS couldn’t show the request: ' + e.message); } gate(); };
 }
-
-sample();
+buildBar(); buildSide(); sample(); renderTop(); renderSide(); renderMap(); renderClean(); renderLive();
 D = await (window.claude?.use?.('desktop') ?? Promise.resolve(null)).catch(() => null);
 if (D?.fs) {
-  TRAY = trayIcon();
-  D.app.dock.setIcon(drawIcon()).catch(() => {});
-  D.window.setOptions({titleBarStyle:'hiddenInset', width:1000, height:760, minWidth:640, minHeight:540}).catch(() => {});
+  document.documentElement.classList.add('native'); D.app.dock.setIcon(drawIcon()).catch(() => {});
+  D.window.setOptions({titleBarStyle:'hiddenInset', trafficLightPosition:{x:16, y:16}, dragHeight:8, vibrancy:'sidebar', width:1040, height:720, minWidth:380, minHeight:160})
+    .then(() => D.window.getOptions()).then(o => { if (o.applied?.vibrancy) document.documentElement.classList.add('glass'); }).catch(() => {});
   gate();
 } else {
-  $('banner').classList.add('on');
-  const st = await D?.install?.state?.().catch(() => 'unavailable');
-  const b = $('install');
+  $('banner').hidden = false; $('mini').hidden = true; const st = await D?.install?.state?.().catch(() => ''), b = $('install');
   const offer = s => {
-    if (s === 'opened' || s === 'cancelled') return;
-    const open = s === 'installed' && D.install.open;
-    if (open || s === 'available') { b.hidden = false; b.textContent = open ? 'Open app' : 'Install as app'; b.onclick = () => D.install[open ? 'open' : 'request']().then(offer, () => {}); }
-    else { b.hidden = true; $('bannerTxt').textContent = 'Sample numbers. Open this page in the Claude desktop app and choose Install as app to see your own disk live.'; }
+    if (s === 'opened' || s === 'cancelled') return; const open = s === 'installed' && D.install.open;
+    if (open || s === 'available') { b.hidden = false; setText(b, open ? 'Open app' : 'Install as app'); b.onclick = () => D.install[open ? 'open' : 'request']().then(offer, () => {}); }
+    else { b.hidden = true; setText($('bannerTxt'), 'Sample numbers. Open this page in the Claude desktop app and choose Install as app to see your own disk.'); }
   };
   offer(st);
 }
