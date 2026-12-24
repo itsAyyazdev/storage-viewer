@@ -140,7 +140,7 @@ input[type=checkbox],input[type=radio]{width:15px;height:15px;margin:0;accent-co
 #tip.on{opacity:1}#tip b{display:block;font-size:13px}#tip span{color:#ffffffb8;overflow-wrap:anywhere}
 #menu{position:fixed;z-index:50;min-width:210px;max-width:300px;padding:5px;border-radius:10px;background:light-dark(#fffffff5,#2c2c32f5);box-shadow:0 0 0 .5px var(--fill2),0 12px 36px #0006}
 #menu p{margin:0;padding:5px 9px 7px;color:var(--sub);font-size:12px;overflow-wrap:anywhere;border-bottom:1px solid var(--line);margin-bottom:4px}#menu p b{display:block;color:var(--ink);font-size:13px}
-#menu button{display:block;width:100%;padding:5px 9px;border-radius:6px}#menu button:hover,#menu button:focus-visible{background:var(--files);color:#fff;outline:0}
+#menu small{display:block;padding:7px 9px 4px;color:var(--sub);font-size:12px}#menu button{display:block;width:100%;padding:5px 9px;border-radius:6px}#menu button:hover,#menu button:focus-visible{background:var(--files);color:#fff;outline:0}
 dialog{width:min(430px,92vw);padding:0;border:0;border-radius:14px;background:var(--pane);color:var(--ink);box-shadow:0 0 0 .5px var(--fill2),0 24px 70px #0008}
 dialog[open]{animation:pop .22s var(--ease)}dialog::backdrop{background:#0006}
 dialog .in{padding:20px}dialog h3{margin:0 0 4px;font-size:17px}dialog p{margin:0 0 12px;color:var(--sub)}
@@ -204,6 +204,7 @@ main,.tabs,#banner,.w1,.w2,#rescan{display:none}header{height:36px}#live{margin-
     <div class="pane">
       <div class="crumb"><nav id="crumb" aria-label="Location"></nav><span id="msum" class="num"></span>
         <button class="icb" id="reveal" aria-label="Show in Finder" title="Show in Finder" hidden><svg class="ic" viewBox="0 0 16 16"><path d="M1.5 12.5v-9h4l1.5 2h7.5v7z"/></svg></button>
+        <button class="icb" id="bin" aria-label="Move this folder to the Trash" title="Move this folder to the Trash" hidden><svg class="ic" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.2h4V4M4 4l.6 9.8h6.8L12 4"/></svg></button>
         <button class="icb" id="v-map" aria-pressed="true" aria-label="Map view" title="Map view"><svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="7" height="11" rx="1.2"/><rect x="10.5" y="2.5" width="4" height="5" rx="1"/><rect x="10.5" y="9.5" width="4" height="4" rx="1"/></svg></button>
         <button class="icb" id="v-list" aria-pressed="false" aria-label="List view" title="List view"><svg class="ic" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
       </div>
@@ -461,7 +462,7 @@ function drawList() {
 function renderMap() {
   const cur = current(), t = here();
   $('crumb').innerHTML = [`<button data-up="0">All storage</button>`, ...S.trail.map((x, i) => `<button data-up="${i + 1}">${esc(x.n)}</button>`)].join(IC.chev);
-  setText($('msum'), cur.busy ? 'Measuring…' : cur.v ? fmt(cur.v) + (cur.lock?.length && cur.kids?.length ? ', some folders private' : '') : ''); $('reveal').hidden = !(t && (t.p || CAT[t.id]?.src));
+  setText($('msum'), cur.busy ? 'Measuring…' : cur.v ? fmt(cur.v) + (cur.lock?.length && cur.kids?.length ? ', some folders private' : '') : ''); $('reveal').hidden = !(t && (t.p || CAT[t.id]?.src)); $('bin').hidden = !(t?.p && trashable({...t, dir:true}));
   $('map').hidden = S.view !== 'map'; $('mlist').hidden = S.view !== 'list';
   $('v-map').setAttribute('aria-pressed', S.view === 'map'); $('v-list').setAttribute('aria-pressed', S.view === 'list');
   drawMap(); drawList();
@@ -501,10 +502,14 @@ function tip(n, x, y) {
 document.addEventListener('pointermove', e => { const el = e.target.closest?.('.cell,.li,#bar button'); if (el?._n && $('menu').hidden) { tip(el._n, e.clientX, e.clientY); tipEl = el; } else if (tipEl) tip(); });
 document.addEventListener('pointerleave', () => tip());
 const canTrash = p => { const r = nice(p); return /^~\/(Documents|Desktop|Downloads|Movies|Music|Pictures)\/[^/]/.test(r) && !/\.photoslibrary/.test(r) || /^~\/(Library\/Caches|\.cache|Library\/Developer\/Xcode\/DerivedData)\/[^/]/.test(r); };
+/* Hidden tool folders (~/.name) can go to the Trash from the map, except the ones that hold keys, chats, settings or running tools. */
+const KEEP = /^~\/\.(ssh|gnupg|aws.*|azure|gcloud|gsutil|kube|docker|config|local|password-store|putty|android|kaggle|fly|stripe|supabase|cloudflared|mongodb|pm2|gem|m2|claude.*|codex.*|gemini|agents|agent-reach|antigravity|cursor|windsurf|copilot|kiro|trae.*|grok.*|codeium|openclaw.*|opencode|cagent|bito|voice-to-chat|proxyman.*|anydesk|upwork|media|venvs|zsh.*|bash.*|git.*|cache|trash)(\/|$)/i;
+const isHidden = p => /^~\/\.[^/]+/.test(nice(p)) && !/^~\/\.cache\//.test(nice(p));
+const trashable = n => !!n?.p && (canTrash(n.p) || !!n.dir && isHidden(n.p) && !KEEP.test(nice(n.p)));
 let menuNode = null, menuBack = null;
 function showMenu(n, x, y) {
   if (!n?.p || !/^[/~]/.test(n.p)) return; tip(); menuNode = n; menuBack = document.activeElement;
-  $('menu').innerHTML = `<p><b>${esc(n.n)}</b>${fmt(n.v)}<br>${esc(nice(n.p))}</p>` + [['open', n.dir ? 'Open in Finder' : 'Quick Look'],['show','Show in Finder'],['copy','Copy path'], canTrash(n.p) && ['trash','Move to Trash…']].filter(Boolean).map(([a, l]) => `<button role="menuitem" data-m="${a}">${l}</button>`).join('');
+  $('menu').innerHTML = `<p><b>${esc(n.n)}</b>${fmt(n.v)}<br>${esc(nice(n.p))}</p>` + [['open', n.dir ? 'Open in Finder' : 'Quick Look'],['show','Show in Finder'],['copy','Copy path'], trashable(n) && ['trash','Move to Trash…']].filter(Boolean).map(([a, l]) => `<button role="menuitem" data-m="${a}">${l}</button>`).join('') + (isHidden(n.p) && KEEP.test(nice(n.p)) ? '<small>Protected: it can hold keys, chats, settings or running tools. Use Finder if you are sure.</small>' : '');
   const m = $('menu'); m.hidden = false; const r = m.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x)) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, y)) + 'px'; m.querySelector('button').focus({preventScroll:true});
 }
@@ -716,14 +721,15 @@ async function doClean(sel, trash) {
   if (S.native) { D.notification?.show({body}).catch(() => {}); S.kids.clear(); scan(['cache','dev','trash','hid']); } else renderMap();
 }
 function trashNode(n) {
-  dialog({title:`Move “${n.n}” to the Trash?`, text:`${fmt(n.v)}, ${nice(n.p)}. You can put it back until you empty the Trash.`, yes:'Move to Trash', act:async () => {
+  dialog({title:`Move “${n.n}” to the Trash?`, text:`${fmt(n.v)}, ${nice(n.p)}. ${isHidden(n.p) ? 'The tool that made this folder may stop working or lose its settings. ' : ''}You can put it back until you empty the Trash.`, yes:'Move to Trash', act:async () => {
     $('dyes').disabled = true;
     try { await D.shell.trashItem(abs(n.p)); toast(`${n.n} is in the Trash`); } catch (e) { $('dlg').close(); return toast('Couldn’t move it: ' + e.message); }
     $('dlg').close(); if (S.files) S.files.list = S.files.list.filter(f => f.p !== n.p);
     for (const e of S.kids.values()) e.list = e.list.filter(k => k.p !== n.p);
     const c = CATS.find(c => S.cat[c.id].kids.some(k => n.p === k.p || n.p.startsWith(k.p + '/')));
     if (c) { const st = S.cat[c.id]; st.v -= n.v; st.kids = st.kids.map(k => n.p === k.p ? null : n.p.startsWith(k.p + '/') ? {...k, v:k.v - n.v} : k).filter(Boolean); }
-    S.trail.forEach(t => { if (t.p && n.p.startsWith(t.p + '/')) t.v -= n.v; }); save(); drawScan(); renderMap(); renderFiles();
+    S.trail.forEach(t => { if (t.p && n.p.startsWith(t.p + '/')) t.v -= n.v; }); const at = S.trail.findIndex(t => t.p && (t.p === n.p || t.p.startsWith(n.p + '/'))); if (at >= 0) S.trail = S.trail.slice(0, at);
+    save(); drawScan(); renderMap(); renderFiles();
   }});
 }
 
@@ -793,6 +799,7 @@ document.querySelector('.tabs').addEventListener('keydown', e => { const o = ['m
 $('st-clean').onclick = () => setTab('clean'); $('cleanBtn').onclick = openClean; $('rescan').onclick = rescan; $('mini').onclick = () => needApp() || toggleMini();
 $('v-map').onclick = () => { S.view = 'map'; renderMap(); }; $('v-list').onclick = () => { S.view = 'list'; renderMap(); };
 $('reveal').onclick = () => { if (needApp()) return; const t = here(); say(D.shell.showItemInFolder(t.p || abs(CAT[t.id].src[0][0]))); };
+$('bin').onclick = () => { if (needApp()) return; const t = here(); if (t?.p) trashNode({...t, dir:true}); };
 $('crumb').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (b) goto(S.trail.slice(0, +b.dataset.up)); });
 const pick = e => { const b = e.target.closest('[data-c]'); if (!b || b.dataset.c === 'free') return; if (S.tab !== 'map') setTab('map'); const id = b.dataset.c; goto(S.trail.length === 1 && S.trail[0].id === id ? [] : [{id, n:CAT[id].n}]); };
 $('side').addEventListener('click', pick); $('bar').addEventListener('click', pick);

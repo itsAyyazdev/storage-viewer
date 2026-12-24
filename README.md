@@ -85,7 +85,7 @@ Nothing leaves your Mac. The app makes no network requests of its own.
 
 A dialog lists everything before anything is removed. You choose **Delete now** or **Move to Trash**, and you can stop halfway. The cleaner doesn't follow links out of a cache folder, and it skips files macOS protects.
 
-Outside the cleaner, the app removes a file only when you pick **Move to Trash** on it and confirm. That option appears only for items inside Documents, Desktop, Downloads, Movies, Music, Pictures and cache folders.
+Outside the cleaner, the app removes something only when you pick **Move to Trash** (right-click an item in the map, or the bin button when a folder is open) and confirm. That option appears for items inside Documents, Desktop, Downloads, Movies, Music, Pictures and cache folders, and for hidden tool folders such as `~/.vscode`. Hidden folders that can hold keys, chats, settings or running tools (`~/.ssh`, `~/.claude`, `~/.codex`, `~/.config` and others) are protected.
 
 ## How it works
 
